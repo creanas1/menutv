@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>شاشة العرض</title>
+<meta name="theme-color" content="#0f3d3e">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tv.css">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
+body.ctl{cursor:default}
+.stage{position:fixed;inset:0;overflow:hidden;background:#000}
+.tvctl{position:fixed;top:12px;left:12px;display:flex;gap:8px;z-index:10;opacity:0;pointer-events:none;transition:opacity .4s}
+body.ctl .tvctl{opacity:1;pointer-events:auto}
+.tvctl button{font:600 16px 'IBM Plex Sans Arabic',sans-serif;background:rgb(255 255 255 / .92);color:#111;border:0;border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
+.tvctl button.warn{background:#b8321c;color:#fff}
+.net{position:fixed;bottom:10px;right:12px;z-index:10;font:600 15px 'IBM Plex Sans Arabic',sans-serif;background:rgb(0 0 0 / .6);color:#fff;padding:6px 12px;border-radius:8px;display:none}
+.net.on{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage"><div class="tv th-night" id="tv"><div class="tvmsg">جارٍ التحميل…</div></div></div>
+<div class="tvctl"><button id="fsBtn" type="button">ملء الشاشة</button><button id="unBtn" type="button">إعادة الربط</button></div>
+<div class="net" id="net">لا يوجد اتصال بالإنترنت · الشاشة تعرض آخر نسخة محفوظة</div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="render.js"></script>
+<script>
+{
+const CFG = window.MTV_CONFIG, M = window.MTV;
+const $ = s => document.querySelector(s);
+const root = $('#tv'), stage = $('#stage');
+M.fit(stage, root);
+const topt = { skew: 0 };
+const tv = M.createTV(root, topt);
+const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+const lsg = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lss = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
+const PANEL = location.href.replace(/[#?].*$/, '').replace(/tv\.html$/, '') + 'index.html';
+
+let lastReady = null, actx = null;
+let token = null, rev = null, revT = null, pair = null, pairT = null, pairExp = null;
+
+/* رابط مباشر من لوحة التحكم: tv.html#t=<token> */
+const hm = location.hash.match(/^#t=([0-9a-f-]{36})$/i);
+if (hm) { lss('mtv-token', hm[1]); history.replaceState(null, '', location.pathname); }
+token = lsg('mtv-token');
+
+function net(ok) { $('#net').classList.toggle('on', !ok); }
+
+/* ---------- العرض ---------- */
+async function loadPayload() {
+  const { data, error } = await sb.rpc('tv_payload', { p_token: token });
+  if (error) throw error;
+  if (!data) return unpaired();
+  rev = data.restaurant ? data.restaurant.rev : null;
+  if (data.now) topt.skew = new Date(data.now).getTime() - Date.now();
+  const rn = (data.restaurant && data.restaurant.ready_nums) || [], last = rn[rn.length - 1];
+  if (tv._on && last != null && last !== lastReady) chime();
+  lastReady = last;
+  lss('mtv-cache', JSON.stringify(data));
+  const first = !tv._on; tv._on = true;
+  tv.set(data, first);
+}
+async function poll() {
+  clearTimeout(revT);
+  try {
+    const { data, error } = await sb.rpc('tv_rev', { p_token: token });
+    if (error) throw error;
+    net(true);
+    if (data == null) return unpaired();
+    if (data !== rev) await loadPayload();
+  } catch (e) { net(false); }
+  revT = setTimeout(poll, 4000);
+}
+function unpaired() { clearTimeout(revT); token = null; rev = null; tv._on = false; lss('mtv-token', null); lss('mtv-cache', null); startPair(); }
+
+async function startShow() {
+  clearTimeout(pairT); clearTimeout(pairExp); pair = null;
+  try { const c = JSON.parse(lsg('mtv-cache') || 'null'); if (c && c.screen) { tv._on = true; tv.set(c, true); } } catch (e) {}
+  try { await loadPayload(); net(true); } catch (e) { net(false); }
+  if (token) poll();
+}
+
+/* ---------- الربط ---------- */
+function pairHTML() {
+  const q = M.qrSvg(PANEL + '#link-' + pair.code);
+  root.className = 'tv th-night';
+  root.innerHTML = `<div class="pair"><span class="plg">${M.esc((CFG.APP_NAME || 'M').charAt(0))}</span><h1>اربط هذه الشاشة بمطعمك</h1><div class="prow"><div class="pcode"><p>اكتب هذا الرمز في لوحة التحكم:</p><div class="code">${pair.code.split('').map(d => `<b>${d}</b>`).join('')}</div><ol><li>افتح لوحة التحكم على هاتفك</li><li>الشاشات ← اربط تلفازاً جديداً</li><li>اكتب الرمز واضغط «اربط الشاشة»</li></ol></div>${q ? `<div class="pqr">${q}<span>أو امسح الرمز بهاتفك</span></div>` : ''}</div><small>يتجدد الرمز تلقائياً كل 15 دقيقة</small></div>`;
+  root.dataset.rot = ''; if (root._fit) root._fit();
+}
+async function startPair() {
+  clearTimeout(pairT); clearTimeout(pairExp);
+  try {
+    const { data, error } = await sb.rpc('pair_create');
+    if (error) throw error;
+    pair = data; net(true); pairHTML();
+    pairExp = setTimeout(startPair, 15 * 60e3);
+    pairT = setTimeout(checkPair, 3000);
+  } catch (e) {
+    net(false); root.className = 'tv th-night';
+    root.innerHTML = '<div class="tvmsg">تعذّر الاتصال. تأكد من الإنترنت…</div>';
+    pairT = setTimeout(startPair, 8000);
+  }
+}
+async function checkPair() {
+  if (!pair) return;
+  try {
+    const { data, error } = await sb.rpc('pair_status', { p_code: pair.code, p_secret: pair.secret });
+    if (error) throw error;
+    net(true);
+    if (data) { token = data; lss('mtv-token', token); return startShow(); }
+  } catch (e) { net(false); }
+  pairT = setTimeout(checkPair, 3000);
+}
+
+/* ---------- صوت عند طلب جاهز ---------- */
+function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} }
+function chime() {
+  if (!actx || actx.state !== 'running') return;
+  [[880, 0], [1320, .18]].forEach(([f, t]) => { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; o.type = 'sine'; g.gain.setValueAtTime(.0001, actx.currentTime + t); g.gain.exponentialRampToValueAtTime(.4, actx.currentTime + t + .02); g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + t + .6); o.connect(g).connect(actx.destination); o.start(actx.currentTime + t); o.stop(actx.currentTime + t + .65); });
+}
+addEventListener('keydown', unlockAudio); addEventListener('pointerdown', unlockAudio);
+
+/* ---------- أزرار ---------- */
+let hideT = null;
+function showCtl() { document.body.classList.add('ctl'); clearTimeout(hideT); hideT = setTimeout(() => document.body.classList.remove('ctl'), 4000); }
+addEventListener('pointermove', showCtl);
+addEventListener('keydown', e => { showCtl(); if (e.key === 'Enter' && document.activeElement === document.body) fs(); });
+function fs() { try { const r = document.documentElement; const p = (r.requestFullscreen || r.webkitRequestFullscreen).call(r); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+$('#fsBtn').onclick = fs;
+$('#unBtn').onclick = e => {
+  const b = e.currentTarget;
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'اضغط مرة أخرى للتأكيد'; b.classList.add('warn'); setTimeout(() => { delete b.dataset.armed; b.textContent = 'إعادة الربط'; b.classList.remove('warn'); }, 3500); return; }
+  unpaired();
+};
+/* إبقاء الشاشة مشتعلة إن كان المتصفح يدعم ذلك */
+async function wake() { try { if (navigator.wakeLock) await navigator.wakeLock.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+wake();
+
+if (token) startShow(); else startPair();
+}
+</script>
+</body>
+</html>

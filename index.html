@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة تحكم الشاشات</title>
+<meta name="theme-color" content="#b8321c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="panel.css">
+<link rel="stylesheet" href="tv.css">
+</head>
+<body>
+
+<div class="boot" id="boot">جارٍ التحميل…</div>
+
+<!-- ========== الدخول ========== -->
+<section class="auth" id="auth" hidden>
+  <div class="card">
+    <span class="mk" id="aMk">M</span>
+    <h1 id="aTitle">تسجيل الدخول</h1>
+    <p class="lead" id="aLead">تحكّم في شاشات مطعمك من هاتفك</p>
+    <div class="msg" id="aMsg" role="status"></div>
+    <form id="fLogin">
+      <label class="f"><span>البريد الإلكتروني</span><input id="lgEmail" type="email" autocomplete="email" required></label>
+      <label class="f"><span>كلمة المرور</span><span class="pw"><input id="lgPass" type="password" autocomplete="current-password" required minlength="6"><button type="button" data-eye="lgPass">إظهار</button></span></label>
+      <button class="pri" type="submit">دخول</button>
+    </form>
+    <form id="fSignup" hidden>
+      <label class="f"><span>اسم المطعم</span><input id="suName" required placeholder="مطعم الواحة"></label>
+      <label class="f"><span>البريد الإلكتروني</span><input id="suEmail" type="email" autocomplete="email" required></label>
+      <label class="f"><span>كلمة المرور (6 أحرف على الأقل)</span><span class="pw"><input id="suPass" type="password" autocomplete="new-password" required minlength="6"><button type="button" data-eye="suPass">إظهار</button></span></label>
+      <button class="pri" type="submit">إنشاء الحساب</button>
+    </form>
+    <form id="fForgot" hidden>
+      <label class="f"><span>البريد الإلكتروني</span><input id="fgEmail" type="email" autocomplete="email" required></label>
+      <button class="pri" type="submit">أرسل رابط استرجاع كلمة المرور</button>
+    </form>
+    <form id="fReset" hidden>
+      <label class="f"><span>كلمة المرور الجديدة</span><span class="pw"><input id="rsPass" type="password" autocomplete="new-password" required minlength="6"><button type="button" data-eye="rsPass">إظهار</button></span></label>
+      <button class="pri" type="submit">احفظ كلمة المرور</button>
+    </form>
+    <div class="links" id="aLinks">
+      <button type="button" data-view="signup">حساب جديد</button>
+      <button type="button" data-view="forgot">نسيت كلمة المرور؟</button>
+    </div>
+  </div>
+</section>
+
+<!-- ========== إعداد أول مرة ========== -->
+<section class="auth" id="setup" hidden>
+  <div class="card">
+    <span class="mk">M</span>
+    <h1>مرحباً بك</h1>
+    <p class="lead">ما اسم مطعمك؟ سيظهر في أعلى الشاشة.</p>
+    <div class="msg" id="stMsg" role="status"></div>
+    <form id="fSetup">
+      <label class="f"><span>اسم المطعم</span><input id="stName" required></label>
+      <button class="pri" type="submit">ابدأ</button>
+    </form>
+  </div>
+</section>
+
+<!-- ========== لوحة التحكم ========== -->
+<div id="panel" hidden>
+<header class="top"><div class="wrap">
+  <div class="brand"><span class="mk" id="hmk">م</span><div><h1 id="hname">مطعمي</h1><span class="chip" id="mchip"></span></div></div>
+  <button class="tvbtn" data-act="pairtv">افتح شاشة الربط</button>
+</div></header>
+
+<section class="pv wrap">
+  <div class="pvh"><h2>ما يظهر الآن على الشاشة</h2><select id="pvSel" aria-label="اختر الشاشة للمعاينة" style="width:auto"></select></div>
+  <div class="stage" id="pvStage"><div class="tv th-night" id="tvPrev"><div class="tvmsg">أضف شاشة من تبويب «الشاشات»</div></div></div>
+  <p class="hint">كل تغيير هنا يظهر على تلفاز المطعم خلال ثوانٍ.</p>
+</section>
+
+<nav class="tabs wrap" id="tabs" role="tablist">
+  <button role="tab" data-t="menu" aria-selected="true">المينيو</button>
+  <button role="tab" data-t="off" aria-selected="false">العروض</button>
+  <button role="tab" data-t="scr" aria-selected="false">الشاشات</button>
+  <button role="tab" data-t="html" aria-selected="false">صفحات HTML</button>
+  <button role="tab" data-t="rdy" aria-selected="false">الطلبات والتنبيهات</button>
+  <button role="tab" data-t="cfg" aria-selected="false">الإعدادات</button>
+</nav>
+
+<main class="wrap">
+
+<section class="tab on" id="t-menu">
+  <form class="box" id="fItem">
+    <h3 id="iTitle">صنف جديد</h3>
+    <div class="grid">
+      <label class="f"><span>اسم الصنف</span><input id="iName" required placeholder="طاجين الدجاج بالليمون"></label>
+      <label class="f"><span>السعر</span><input id="iPrice" type="number" inputmode="decimal" min="0" step="0.5" required></label>
+      <label class="f"><span>القسم</span><select id="iCat" required></select></label>
+    </div>
+    <label class="f" style="margin-top:12px"><span>وصف قصير (اختياري)</span><input id="iDesc" placeholder="مع البطاطس المقلية والسلطة"></label>
+    <label class="ck"><input type="checkbox" id="iStar"> علّمه كـ«مميز» على الشاشة</label>
+    <div class="acts"><button class="pri" type="submit" id="iBtn">أضف الصنف</button><button class="sec" type="button" id="iCancel" hidden>إلغاء التعديل</button></div>
+  </form>
+  <details class="box" id="dCat">
+    <summary>قسم جديد (فطور، غداء، مشروبات…)</summary>
+    <form id="fCat">
+      <div class="grid">
+        <label class="f"><span>اسم القسم</span><input id="cName" required placeholder="الفطور"></label>
+        <label class="f"><span>يظهر من (اختياري)</span><input id="cFrom" type="time"></label>
+        <label class="f"><span>إلى</span><input id="cTo" type="time"></label>
+      </div>
+      <p class="note">اترك الوقت فارغاً ليظهر القسم طول اليوم. مثال: الفطور من 07:00 إلى 11:30 يختفي وحده بعد ذلك.</p>
+      <div class="acts"><button class="pri" type="submit">أضف القسم</button></div>
+    </form>
+  </details>
+  <div id="menuList"></div>
+</section>
+
+<section class="tab" id="t-off">
+  <form class="box" id="fOff">
+    <h3 id="oTitle">عرض جديد</h3>
+    <div class="grid">
+      <label class="f"><span>عنوان العرض</span><input id="oName" required placeholder="عرض العائلة"></label>
+      <label class="f"><span>السعر</span><input id="oPrice" type="number" inputmode="decimal" min="0" step="0.5"></label>
+      <label class="f"><span>السعر قبل العرض (اختياري)</span><input id="oOld" type="number" inputmode="decimal" min="0" step="0.5"></label>
+    </div>
+    <label class="f" style="margin-top:12px"><span>التفاصيل (اختياري)</span><input id="oNote" placeholder="2 طاجين + 4 مشروبات"></label>
+    <div class="grid" style="margin-top:12px">
+      <label class="f"><span>صورة العرض (اختياري، أفقية)</span><input id="oImg" type="file" accept="image/*"></label>
+      <label class="f"><span>مدة الظهور</span><select id="oDur"><option value="5">5 ثوانٍ</option><option value="8" selected>8 ثوانٍ</option><option value="10">10 ثوانٍ</option><option value="15">15 ثانية</option><option value="20">20 ثانية</option></select></label>
+    </div>
+    <div class="grid" style="margin-top:12px">
+      <label class="f"><span>من تاريخ</span><input id="oD1" type="date"><small id="oD1t"></small></label>
+      <label class="f"><span>إلى تاريخ</span><input id="oD2" type="date"><small id="oD2t"></small></label>
+      <label class="f"><span>من الساعة</span><input id="oT1" type="time"></label>
+      <label class="f"><span>إلى الساعة</span><input id="oT2" type="time"></label>
+    </div>
+    <div class="days" id="oDays" role="group" aria-label="أيام العرض"><span>أيام العرض:</span></div>
+    <p class="note">التواريخ والساعات والأيام اختيارية. مثال: «جمعة الكسكس» يوم الجمعة فقط، أو الفطور من 07:00 إلى 11:30.</p>
+    <div class="acts"><button class="pri" type="submit" id="oBtn">أضف العرض</button><button class="sec" type="button" id="oCancel" hidden>إلغاء التعديل</button></div>
+  </form>
+  <ul class="ofl" id="offList"></ul>
+</section>
+
+<section class="tab" id="t-scr">
+  <form class="box" id="fLink">
+    <h3>اربط تلفازاً جديداً</h3>
+    <ol class="steps">
+      <li>على التلفاز افتح المتصفح واكتب رابط <b id="tvUrl">tv.html</b></li>
+      <li>يظهر على التلفاز <b>رمز من 6 أرقام</b> ورمز QR.</li>
+      <li>اكتب الرمز هنا أو امسح الـQR بهاتفك، واختر ما تعرضه الشاشة، ثم اضغط «اربط».</li>
+    </ol>
+    <div class="grid">
+      <label class="f"><span>الرمز الظاهر على التلفاز</span><input id="lCode" class="codein" inputmode="numeric" maxlength="7" required placeholder="000000" autocomplete="off"></label>
+      <label class="f"><span>اسم الشاشة</span><input id="lName" placeholder="شاشة الكاشير"></label>
+      <label class="f"><span>ماذا تعرض؟</span><select id="lLay"></select></label>
+    </div>
+    <div class="acts"><button class="pri" type="submit">اربط الشاشة</button><button class="sec" type="button" data-act="pairtv">افتح شاشة الربط على هذا الجهاز</button></div>
+  </form>
+  <ul class="scl" id="scList"></ul>
+</section>
+
+<section class="tab" id="t-html">
+  <form class="box" id="fPage">
+    <h3 id="pgTitle">صفحة HTML جديدة</h3>
+    <p class="note" style="margin:0 0 12px">ارفع مينيو أو إعلاناً مصمماً كملف HTML، فيُعرض على التلفاز بملء الشاشة. صمّم الصفحة بمقاس <b>1920×1080</b> (أو 1080×1920 للشاشة العمودية). الصور والخطوط يجب أن تكون داخل الملف نفسه أو على روابط تبدأ بـ https://. الصفحة تعمل في إطار معزول لا يصل إلى بيانات المطعم.</p>
+    <div class="grid">
+      <label class="f"><span>اسم الصفحة</span><input id="pgName" required placeholder="مينيو رمضان"></label>
+      <label class="f"><span>ملف HTML</span><input id="pgFile" type="file" accept=".html,.htm,text/html"></label>
+    </div>
+    <label class="f" style="margin-top:12px"><span>أو الصق كود HTML هنا</span><textarea id="pgCode" dir="ltr" rows="7" spellcheck="false" placeholder="<!DOCTYPE html> …"></textarea></label>
+    <div class="acts"><button class="pri" type="submit" id="pgBtn">احفظ الصفحة</button><button class="sec" type="button" id="pgCancel" hidden>إلغاء التعديل</button><button class="sec" type="button" data-act="pgsample">أضف صفحة مثال</button></div>
+  </form>
+  <ul class="scl" id="pgList"></ul>
+</section>
+
+<section class="tab" id="t-rdy">
+  <form class="box" id="fReady">
+    <h3>أعلن عن طلب جاهز</h3>
+    <p class="note" style="margin:0 0 12px">الرقم يظهر فوراً بخط كبير على شاشات «الطلبات الجاهزة» و«المينيو + العروض». اضغط على رقم لإزالته بعد التسليم.</p>
+    <div class="rdin"><input id="rNum" inputmode="numeric" required placeholder="23" autocomplete="off" aria-label="رقم الطلب"><button class="pri" type="submit">جاهز</button></div>
+    <div class="rdl" id="rdList"></div>
+    <div class="acts"><button class="sec" type="button" data-act="rdclear">مسح كل الأرقام</button></div>
+  </form>
+  <form class="box" id="fAlert">
+    <h3>رسالة عاجلة على كل الشاشات</h3>
+    <p class="note" style="margin:0 0 12px">تظهر في شريط أحمر كبير فوق كل الشاشات، حتى صفحات HTML. مثال: «المطبخ مغلق لمدة نصف ساعة» أو «انتهى طاجين اللحم اليوم».</p>
+    <div class="msg on ok" id="alNow" hidden></div>
+    <div class="grid">
+      <label class="f"><span>نص الرسالة</span><input id="alText" required maxlength="140"></label>
+      <label class="f"><span>المدة</span><select id="alDur"><option value="15">15 دقيقة</option><option value="30" selected>30 دقيقة</option><option value="60">ساعة</option><option value="180">3 ساعات</option><option value="0">حتى أزيلها</option></select></label>
+    </div>
+    <div class="acts"><button class="pri" type="submit">اعرض الرسالة الآن</button><button class="sec" type="button" data-act="alclear">أزل الرسالة</button></div>
+  </form>
+</section>
+
+<section class="tab" id="t-cfg">
+  <form class="box" id="fCfg">
+    <h3>هوية المطعم على الشاشة</h3>
+    <div class="grid">
+      <label class="f"><span>اسم المطعم</span><input id="gName" required></label>
+      <label class="f"><span>العملة</span><input id="gCur" placeholder="درهم"></label>
+    </div>
+    <div class="lgrow" style="margin-top:12px"><span class="mk" id="gLogoPv">م</span><label class="f" style="flex:1"><span>الشعار (مربع)</span><input id="gLogo" type="file" accept="image/*"></label><button class="sec" type="button" data-act="logorm">إزالة الشعار</button></div>
+    <h3 style="margin-top:18px">ألوان الشاشة</h3>
+    <div class="themes">
+      <label><input type="radio" name="th" id="thN" value="night"><span class="sw" style="background:#0f3d3e;color:#ffb000">ليلي</span>فيروزي داكن</label>
+      <label><input type="radio" name="th" id="thS" value="saffron"><span class="sw" style="background:#f4ad0d;color:#a3231a">زعفران</span>أصفر دافئ</label>
+      <label><input type="radio" name="th" id="thT" value="tomato"><span class="sw" style="background:#b3301b;color:#ffd166">طماطم</span>أحمر قوي</label>
+    </div>
+    <label class="f" style="margin-top:14px"><span>الشريط المتحرك أسفل الشاشة</span><input id="gTick" placeholder="التوصيل متوفر · اطلب عبر واتساب"></label>
+    <label class="f" style="margin-top:12px"><span>رابط رمز QR على الشاشة (اختياري، يبدأ بـ https://)</span><input id="gQr" type="url" placeholder="https://wa.me/212600000000"></label>
+    <p class="note">ضع رابط المينيو أونلاين أو واتساب المطعم، فيمسحه الزبون من الشاشة ويطلب من هاتفه.</p>
+    <div class="acts"><button class="pri" type="submit">احفظ الإعدادات</button></div>
+  </form>
+  <div class="box">
+    <h3>الحساب</h3>
+    <p class="note" style="margin:0 0 12px" id="accEmail"></p>
+    <div class="acts"><button class="sec" type="button" data-act="logout">تسجيل الخروج</button></div>
+  </div>
+</section>
+</main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="render.js"></script>
+<script>
+{
+const CFG = window.MTV_CONFIG, M = window.MTV;
+const $ = s => document.querySelector(s);
+const esc = M.esc, money = M.money;
+const LAYOUTS = M.KINDS;
+const SAMPLE_HTML = "<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\">\n<style>\n@import url('https://fonts.googleapis.com/css2?family=Readex+Pro:wght@500;700&display=swap');\n*{box-sizing:border-box;margin:0}\nhtml,body{width:100%;height:100%;overflow:hidden}\nbody{font-family:'Readex Pro',Tahoma,sans-serif;background:#1c120d;color:#fbefe0;display:grid;grid-template-columns:1fr 1fr;}\n.hero{background:radial-gradient(circle at 30% 30%,#f2a900,#c8341f 70%);display:flex;flex-direction:column;justify-content:center;padding:6vw;gap:2vw}\n.hero small{font-size:2.2vw;opacity:.85}\n.hero h1{font-size:7vw;line-height:1}\n.hero .price{font-size:9vw;font-weight:700}\n.hero .price span{font-size:3vw}\n.list{padding:5vw 5vw;display:flex;flex-direction:column;justify-content:center;gap:1.6vw}\n.list h2{font-size:3.4vw;color:#f2a900;margin-bottom:1vw}\n.row{display:flex;align-items:baseline;gap:1vw;font-size:2.3vw;opacity:0;animation:in .6s ease-out forwards}\n.row i{flex:1;border-bottom:.25vw dotted #8a6a55}\n.row b{color:#f2a900}\n.row:nth-child(2){animation-delay:.2s}.row:nth-child(3){animation-delay:.4s}.row:nth-child(4){animation-delay:.6s}.row:nth-child(5){animation-delay:.8s}.row:nth-child(6){animation-delay:1s}\n@keyframes in{from{opacity:0;transform:translateX(-3vw)}to{opacity:1}}\n@media (orientation:portrait){body{grid-template-columns:1fr;grid-template-rows:1fr 1.2fr}.hero h1{font-size:12vw}.hero .price{font-size:15vw}.row{font-size:4.4vw}.list h2{font-size:6vw}}\n<\/style><\/head><body>\n<section class=\"hero\"><small>طبق اليوم<\/small><h1>طاجين الكفتة بالبيض<\/h1><div class=\"price\">45 <span>درهم<\/span><\/div><\/section>\n<section class=\"list\"><h2>المشروبات الساخنة<\/h2>\n<div class=\"row\">أتاي بالنعناع<i><\/i><b>10<\/b><\/div>\n<div class=\"row\">قهوة نص نص<i><\/i><b>12<\/b><\/div>\n<div class=\"row\">قهوة سوداء<i><\/i><b>10<\/b><\/div>\n<div class=\"row\">شوكولاتة ساخنة<i><\/i><b>15<\/b><\/div>\n<div class=\"row\">حليب بالعسل<i><\/i><b>12<\/b><\/div>\n<\/section><\/body><\/html>\n";
+const BASE = location.href.replace(/[#?].*$/, '').replace(/index\.html$/, '');
+const TV_URL = BASE + 'tv.html';
+const NOCFG = /YOUR-PROJECT|YOUR-ANON-KEY/.test(CFG.SUPABASE_URL + CFG.SUPABASE_ANON_KEY);
+if (NOCFG) { document.getElementById('boot').textContent = 'أكمل إعداد الملف config.js أولاً (رابط Supabase والمفتاح العام).'; throw new Error('config.js'); }
+const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+
+let user = null, R = null;
+const st = { cats: [], items: [], offers: [], screens: [], pages: [] };
+let editPage = null;
+let editItem = null, editOff = null, pend = false, cfgDirty = false, pvId = null, recovering = false;
+
+document.title = (CFG.APP_NAME || 'MenuTV') + ' · لوحة التحكم';
+document.querySelectorAll('.auth .mk').forEach(e => e.textContent = (CFG.APP_NAME || 'M').charAt(0));
+
+/* ---------- أدوات ---------- */
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 4000); }
+function errMsg(e) {
+  const m = (e && (e.message || e.error_description)) || '';
+  if (/invalid_code/.test(m)) return 'الرمز غير صحيح أو انتهت صلاحيته. اكتب الرمز الظاهر على التلفاز الآن.';
+  if (/Invalid login credentials/i.test(m)) return 'البريد أو كلمة المرور غير صحيحة.';
+  if (/Email not confirmed/i.test(m)) return 'أكّد بريدك الإلكتروني أولاً من الرسالة التي وصلتك.';
+  if (/already registered/i.test(m)) return 'هذا البريد مسجّل من قبل. سجّل الدخول.';
+  if (/Failed to fetch|NetworkError/i.test(m)) return 'لا يوجد اتصال بالإنترنت.';
+  console.error(e); return 'حدث خطأ: ' + (m || 'حاول مرة أخرى');
+}
+async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
+async function run(fn, ok) { try { await fn(); if (ok) toast(ok); return true; } catch (e) { toast(errMsg(e)); return false; } }
+function show(id) { ['boot', 'auth', 'setup', 'panel'].forEach(x => $('#' + x).hidden = x !== id); }
+function armed(b) { if (b.dataset.armed) return true; b.dataset.armed = '1'; const t = b.textContent; b.textContent = 'اضغط مرة أخرى للتأكيد'; b.classList.add('warn'); setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = t; b.classList.remove('warn'); } }, 3500); return false; }
+document.addEventListener('click', e => { const b = e.target.closest('[data-eye]'); if (!b) return; const i = document.getElementById(b.dataset.eye); i.type = i.type === 'password' ? 'text' : 'password'; b.textContent = i.type === 'password' ? 'إظهار' : 'إخفاء'; });
+
+/* ---------- الدخول ---------- */
+const VIEWS = { login: ['تسجيل الدخول', 'تحكّم في شاشات مطعمك من هاتفك'], signup: ['حساب جديد', 'أنشئ حساب مطعمك في دقيقة'], forgot: ['استرجاع كلمة المرور', 'نرسل لك رابطاً على بريدك'], reset: ['كلمة مرور جديدة', 'اختر كلمة مرور جديدة لحسابك'] };
+function aView(v) {
+  $('#aTitle').textContent = VIEWS[v][0]; $('#aLead').textContent = VIEWS[v][1];
+  $('#fLogin').hidden = v !== 'login'; $('#fSignup').hidden = v !== 'signup'; $('#fForgot').hidden = v !== 'forgot'; $('#fReset').hidden = v !== 'reset';
+  $('#aLinks').innerHTML = v === 'login' ? '<button type="button" data-view="signup">حساب جديد</button><button type="button" data-view="forgot">نسيت كلمة المرور؟</button>' : v === 'reset' ? '' : '<button type="button" data-view="login">عندي حساب، تسجيل الدخول</button>';
+  aMsg('');
+}
+function aMsg(t, ok) { const m = $('#aMsg'); m.textContent = t; m.className = 'msg' + (t ? ' on ' + (ok ? 'ok' : 'err') : ''); }
+$('#aLinks').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) aView(b.dataset.view); });
+async function busyBtn(form, fn) { const b = form.querySelector('button[type=submit]'); b.disabled = true; try { await fn(); } finally { b.disabled = false; } }
+$('#fLogin').addEventListener('submit', e => { e.preventDefault(); busyBtn(e.target, async () => {
+  try { await q(sb.auth.signInWithPassword({ email: $('#lgEmail').value.trim(), password: $('#lgPass').value })); } catch (err) { aMsg(errMsg(err)); }
+}); });
+$('#fSignup').addEventListener('submit', e => { e.preventDefault(); busyBtn(e.target, async () => {
+  try {
+    const name = $('#suName').value.trim();
+    const d = await q(sb.auth.signUp({ email: $('#suEmail').value.trim(), password: $('#suPass').value, options: { data: { restaurant_name: name }, emailRedirectTo: BASE + 'index.html' } }));
+    if (!d.session) { aView('login'); aMsg('أرسلنا رسالة تأكيد إلى بريدك. افتحها ثم سجّل الدخول.', true); }
+  } catch (err) { aMsg(errMsg(err)); }
+}); });
+$('#fForgot').addEventListener('submit', e => { e.preventDefault(); busyBtn(e.target, async () => {
+  try { await q(sb.auth.resetPasswordForEmail($('#fgEmail').value.trim(), { redirectTo: BASE + 'index.html' })); aMsg('إذا كان البريد مسجّلاً، ستصلك رسالة فيها رابط لتغيير كلمة المرور.', true); } catch (err) { aMsg(errMsg(err)); }
+}); });
+$('#fReset').addEventListener('submit', e => { e.preventDefault(); busyBtn(e.target, async () => {
+  try { await q(sb.auth.updateUser({ password: $('#rsPass').value })); recovering = false; toast('تم تغيير كلمة المرور'); start(); } catch (err) { aMsg(errMsg(err)); }
+}); });
+
+sb.auth.onAuthStateChange((ev, session) => {
+  if (ev === 'PASSWORD_RECOVERY') { recovering = true; show('auth'); aView('reset'); return; }
+  if (recovering) return;
+  const u = session ? session.user : null;
+  if ((u && u.id) !== (user && user.id)) { user = u; setTimeout(start, 0); }
+});
+
+async function start() {
+  if (recovering) return;
+  if (!user) { R = null; show('auth'); aView('login'); return; }
+  show('boot');
+  try {
+    R = await q(sb.from('restaurants').select('*').eq('owner', user.id).maybeSingle());
+    if (!R) { $('#stName').value = (user.user_metadata && user.user_metadata.restaurant_name) || ''; show('setup'); return; }
+    await load(); show('panel'); $('#accEmail').textContent = 'متصل بحساب: ' + user.email; route();
+  } catch (e) { show('auth'); aView('login'); aMsg(errMsg(e)); }
+}
+$('#fSetup').addEventListener('submit', e => { e.preventDefault(); busyBtn(e.target, async () => {
+  try { R = await q(sb.from('restaurants').insert({ owner: user.id, name: $('#stName').value.trim() }).select().single()); await load(); show('panel'); $('#accEmail').textContent = 'متصل بحساب: ' + user.email; route(); }
+  catch (err) { const m = $('#stMsg'); m.textContent = errMsg(err); m.className = 'msg on err'; }
+}); });
+
+/* ---------- البيانات ---------- */
+async function load() {
+  const rid = R.id;
+  const [r, c, i, o, s, pgs] = await Promise.all([
+    q(sb.from('restaurants').select('*').eq('id', rid).single()),
+    q(sb.from('categories').select('*').eq('restaurant_id', rid).order('ord').order('created_at')),
+    q(sb.from('items').select('*').eq('restaurant_id', rid).order('ord').order('created_at')),
+    q(sb.from('offers').select('*').eq('restaurant_id', rid).order('ord').order('created_at')),
+    q(sb.from('screens').select('*').eq('restaurant_id', rid).order('ord').order('created_at')),
+    q(sb.from('pages').select('*').eq('restaurant_id', rid).order('ord').order('created_at'))
+  ]);
+  R = r; st.cats = c; st.items = i; st.offers = o; st.screens = s; st.pages = pgs;
+  rPanel();
+}
+const ins = (t, o) => q(sb.from(t).insert({ ...o, restaurant_id: R.id }));
+const upd = (t, id, p) => q(sb.from(t).update(p).eq('id', id));
+const del = (t, id) => q(sb.from(t).delete().eq('id', id));
+const updR = p => q(sb.from('restaurants').update(p).eq('id', R.id));
+async function act(fn, ok) { const done = await run(fn, ok); try { await load(); } catch (e) {} return done; }
+async function move(t, list, id, d) {
+  const a = [...list]; const i = a.findIndex(x => x.id === id), j = i + d; if (i < 0 || j < 0 || j >= a.length) return;
+  [a[i], a[j]] = [a[j], a[i]];
+  for (let k = 0; k < a.length; k++) if (a[k].ord !== k) await upd(t, a[k].id, { ord: k });
+}
+function shrink(file, max) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => { const k = Math.min(1, max / Math.max(i.width, i.height)); const c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(i.src); c.toBlob(b => b ? res(b) : rej(new Error('image')), 'image/jpeg', .82); }; i.onerror = () => rej(new Error('تعذّرت قراءة الصورة')); i.src = URL.createObjectURL(file); }); }
+async function upImg(file, max) {
+  const blob = await shrink(file, max);
+  const path = R.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+  await q(sb.storage.from('media').upload(path, blob, { contentType: 'image/jpeg', upsert: false }));
+  return sb.storage.from('media').getPublicUrl(path).data.publicUrl;
+}
+
+/* ---------- المعاينة ---------- */
+const tvP = M.createTV($('#tvPrev'), { noRotate: true, onShape: v => $('#pvStage').classList.toggle('vert', v) }); M.fit($('#pvStage'), $('#tvPrev'));
+let pvPage = null;
+function rPv() {
+  const sel = $('#pvSel');
+  if (!st.screens.find(s => s.id === pvId)) pvId = st.screens[0] ? st.screens[0].id : null;
+  if (document.activeElement !== sel) { sel.innerHTML = st.screens.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join(''); sel.value = pvId || ''; }
+  sel.hidden = !st.screens.length;
+  let s = st.screens.find(x => x.id === pvId) || (st.screens.length ? null : { id: 'demo', name: 'معاينة', layout: 'split', category_ids: [], playlist: [] });
+  if (pvPage) s = { id: 'pg', name: 'معاينة', layout: 'html', page_id: pvPage, category_ids: [], playlist: [], orientation: (s && s.orientation) || 'landscape' };
+  tvP.set({ restaurant: R, screen: s, categories: st.cats, items: st.items, offers: st.offers, pages: st.pages }, false);
+}
+$('#pvSel').addEventListener('change', e => { pvId = e.target.value; pvPage = null; rPv(); });
+
+/* ---------- رسم اللوحة ---------- */
+const busy = s => { const e = $(s), a = document.activeElement; return e && a && e.contains(a) && a.matches('input,select,textarea'); };
+function rHead() {
+  $('#hname').textContent = R.name;
+  for (const el of [$('#hmk'), $('#gLogoPv')]) { el.textContent = ''; if (M.imgOk(R.logo_url)) { const i = document.createElement('img'); i.src = R.logo_url; i.alt = ''; el.append(i); } else el.textContent = (R.name || 'م').trim().charAt(0); }
+  const n = st.screens.length, on = st.screens.filter(s => s.last_seen && Date.now() - new Date(s.last_seen) < 3 * 60e3).length;
+  $('#mchip').textContent = n ? `${n} شاشة · ${on} متصلة الآن` : 'لا توجد شاشات مربوطة بعد';
+}
+function rCatsSel() { const s = $('#iCat'); if (document.activeElement === s) return; const v = s.value; s.innerHTML = st.cats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join(''); if (v && st.cats.some(c => c.id === v)) s.value = v; }
+function rMenu() {
+  const el = $('#menuList'), cur = R.currency || 'درهم';
+  if (!st.cats.length) { el.innerHTML = '<div class="box"><p class="empty" style="margin-top:0">ابدأ بإضافة قسم، مثل «الفطور» أو «المشروبات»، ثم أضف الأصناف.</p><button class="sec" type="button" data-act="demo">أضف مينيو تجريبياً لتجربة الشاشة</button></div>'; $('#dCat').open = true; return; }
+  el.innerHTML = st.cats.map(c => {
+    const its = st.items.filter(i => i.category_id === c.id), now = M.inTime(c.t_from, c.t_to);
+    return `<section class="cat"><div class="cath"><div><h3>${esc(c.name)}</h3><span class="sub">${c.t_from && c.t_to ? `يظهر من ${esc(c.t_from)} إلى ${esc(c.t_to)}` : 'يظهر طول اليوم'} · <b class="${now ? 'on' : 'offn'}">${now ? 'معروض الآن' : 'مخفي الآن'}</b></span></div><div class="btns"><button type="button" data-act="mv" data-t="categories" data-d="-1" data-id="${esc(c.id)}" aria-label="حرّك القسم للأعلى">▲</button><button type="button" data-act="mv" data-t="categories" data-d="1" data-id="${esc(c.id)}" aria-label="حرّك القسم للأسفل">▼</button><button type="button" class="del" data-act="del" data-t="categories" data-id="${esc(c.id)}">حذف القسم</button></div></div>
+    <ul>${its.map(i => `<li><div class="inm"><b>${esc(i.name)}</b>${i.featured ? '<em>مميز</em>' : ''}${i.description ? `<small>${esc(i.description)}</small>` : ''}</div><label class="pl"><input class="pin" type="number" inputmode="decimal" min="0" step="0.5" value="${esc(money(i.price))}" data-id="${esc(i.id)}" aria-label="سعر ${esc(i.name)}"><span>${esc(cur)}</span></label><button type="button" class="av ${i.available === false ? 'no' : ''}" data-act="av" data-id="${esc(i.id)}">${i.available === false ? 'نفد' : 'متوفر'}</button><div class="btns"><button type="button" data-act="mv" data-t="items" data-d="-1" data-id="${esc(i.id)}" aria-label="أعلى">▲</button><button type="button" data-act="mv" data-t="items" data-d="1" data-id="${esc(i.id)}" aria-label="أسفل">▼</button><button type="button" data-act="ied" data-id="${esc(i.id)}">تعديل</button><button type="button" class="del" data-act="del" data-t="items" data-id="${esc(i.id)}">حذف</button></div></li>`).join('') || '<li class="empty">لا أصناف في هذا القسم بعد</li>'}</ul></section>`;
+  }).join('');
+}
+function rOffers() {
+  const el = $('#offList'), cur = R.currency || 'درهم';
+  if (!st.offers.length) { el.innerHTML = '<li class="empty">لا توجد عروض بعد. أضف أول عرض من الأعلى.</li>'; return; }
+  el.innerHTML = st.offers.map(o => {
+    const live = M.offerLive(o);
+    const w = [(o.d_from || o.d_to) ? [o.d_from ? 'من ' + M.fd(o.d_from) : '', o.d_to ? 'إلى ' + M.fd(o.d_to) : ''].join(' ').trim() : 'كل يوم', o.t_from && o.t_to ? `${o.t_from} – ${o.t_to}` : 'طول اليوم', (o.days && o.days.length ? o.days.map(d => M.DAYS[d]).join('، ') : ''), `${o.duration || 8} ثوانٍ`].filter(Boolean).join(' · ');
+    return `<li class="ofr"><div class="th">${M.imgOk(o.image_url) ? `<img src="${esc(o.image_url)}" alt="">` : 'عرض'}</div><div class="oi"><b>${esc(o.title)}</b><span>${o.price != null ? esc(money(o.price)) + ' ' + esc(cur) : ''}${o.old_price ? ` <s>${esc(money(o.old_price))}</s>` : ''}</span><small>${esc(w)}</small><span class="st ${live ? 'on' : ''}">${o.active === false ? 'موقوف' : live ? 'يُعرض الآن' : 'خارج وقته الآن'}</span></div><div class="btns"><button type="button" data-act="ofon" data-id="${esc(o.id)}">${o.active === false ? 'تشغيل' : 'إيقاف'}</button><button type="button" data-act="mv" data-t="offers" data-d="-1" data-id="${esc(o.id)}" aria-label="أعلى">▲</button><button type="button" data-act="mv" data-t="offers" data-d="1" data-id="${esc(o.id)}" aria-label="أسفل">▼</button><button type="button" data-act="oed" data-id="${esc(o.id)}">تعديل</button><button type="button" class="del" data-act="del" data-t="offers" data-id="${esc(o.id)}">حذف</button></div></li>`;
+  }).join('');
+}
+const opts = (list, v) => list.map(([k, t]) => `<option value="${esc(k)}"${v === k ? ' selected' : ''}>${esc(t)}</option>`).join('');
+const pageOpts = v => `<option value="">— اختر صفحة —</option>` + st.pages.map(p => `<option value="${esc(p.id)}"${v === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
+function rScreens() {
+  const el = $('#scList');
+  if (!st.screens.length) { el.innerHTML = '<li class="empty">لا توجد شاشات بعد. اربط أول تلفاز من الأعلى.</li>'; return; }
+  el.innerHTML = st.screens.map(s => {
+    const lay = s.layout || 'split', on = s.last_seen && Date.now() - new Date(s.last_seen) < 3 * 60e3, pl = s.playlist || [], sid = esc(s.id);
+    const usesMenu = pl.length ? pl.some(x => x.kind === 'menu' || x.kind === 'split') : (lay === 'menu' || lay === 'split');
+    return `<li class="scr"><div class="sh"><b>${esc(s.name)}</b><span class="st ${on ? 'on' : ''}">${on ? 'متصلة' : 'غير متصلة'}</span></div>
+    ${pl.length ? `<p class="note" style="margin:0">هذه الشاشة تتناوب بين ${pl.length} عروض (انظر «التناوب» أسفله).</p>` : `<div class="grid"><label class="f"><span>ماذا تعرض؟</span><select class="sly" data-id="${sid}">${opts(LAYOUTS, lay)}</select></label>${lay === 'html' ? `<label class="f"><span>الصفحة</span><select class="spg" data-id="${sid}">${pageOpts(s.page_id)}</select></label>` : ''}</div>`}
+    ${usesMenu && st.cats.length ? `<div class="scats"><span>الأقسام المعروضة:</span>${st.cats.map(c => `<label><input type="checkbox" class="scc" data-id="${sid}" value="${esc(c.id)}"${!s.category_ids.length || s.category_ids.includes(c.id) ? ' checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>` : ''}
+    <details class="adv"><summary>إعدادات متقدمة: الاتجاه، ساعات العمل، التناوب</summary>
+      <div class="grid">
+        <label class="f"><span>اتجاه الشاشة</span><select class="sor" data-id="${sid}">${opts(M.ORIENT, s.orientation || 'landscape')}</select></label>
+        <label class="f"><span>تعمل من (اختياري)</span><input type="time" class="sof" data-id="${sid}" value="${esc(s.open_from || '')}"></label>
+        <label class="f"><span>إلى</span><input type="time" class="sot" data-id="${sid}" value="${esc(s.open_to || '')}"></label>
+      </div>
+      <p class="note">خارج ساعات العمل تعرض الشاشة «مغلق الآن» مع موعد الفتح.</p>
+      <h4>التناوب</h4>
+      <p class="note" style="margin-top:0">مثال: المينيو 40 ثانية، ثم صفحة HTML 20 ثانية، ثم العروض 30 ثانية… وتعيد. إذا تركته فارغاً تعرض الشاشة نوعاً واحداً.</p>
+      <div class="plist" data-id="${sid}">${pl.map((x, i) => `<div class="prow2"><select class="plk" aria-label="العرض">${opts(LAYOUTS, x.kind)}</select>${x.kind === 'html' ? `<select class="plp" aria-label="الصفحة">${pageOpts(x.page_id)}</select>` : ''}<label class="sec2"><input type="number" class="pls" min="5" max="600" value="${Number(x.seconds) || 20}" aria-label="المدة بالثواني"> ث</label><button type="button" class="del" data-act="pldel" data-id="${sid}" data-i="${i}" aria-label="احذف الخطوة">×</button></div>`).join('')}</div>
+      <div class="acts"><button type="button" class="sec" data-act="pladd" data-id="${sid}">+ أضف خطوة للتناوب</button>${pl.length ? `<button type="button" class="sec" data-act="plclear" data-id="${sid}">أوقف التناوب</button>` : ''}</div>
+    </details>
+    <div class="btns"><button type="button" data-act="prev" data-id="${sid}">معاينة هنا</button><button type="button" data-act="ren" data-id="${sid}">تغيير الاسم</button><button type="button" data-act="open" data-id="${sid}">افتحها على هذا الجهاز</button><button type="button" class="del" data-act="del" data-t="screens" data-id="${sid}">حذف</button></div></li>`;
+  }).join('');
+}
+function rPages() {
+  const el = $('#pgList');
+  if (!st.pages.length) { el.innerHTML = '<li class="empty">لا توجد صفحات بعد. ارفع ملف HTML أو اضغط «أضف صفحة مثال».</li>'; return; }
+  el.innerHTML = st.pages.map(p => {
+    const used = st.screens.filter(s => s.page_id === p.id || (s.playlist || []).some(x => x.page_id === p.id)).map(s => s.name);
+    return `<li class="scr"><div class="sh"><b>${esc(p.name)}</b><span class="st">${Math.ceil(p.html.length / 1024)} KB</span></div><p class="note" style="margin:0">${used.length ? 'معروضة على: ' + esc(used.join('، ')) : 'غير معروضة على أي شاشة بعد'}</p><div class="btns"><button type="button" data-act="pgprev" data-id="${esc(p.id)}">معاينة</button><button type="button" data-act="pged" data-id="${esc(p.id)}">تعديل</button><button type="button" data-act="pgdl" data-id="${esc(p.id)}">تحميل الملف</button><button type="button" class="del" data-act="del" data-t="pages" data-id="${esc(p.id)}">حذف</button></div></li>`;
+  }).join('');
+}
+function rAlert() {
+  const on = R.alert_text && (!R.alert_until || new Date(R.alert_until) > new Date()), n = $('#alNow');
+  n.hidden = !on; if (on) n.textContent = 'معروضة الآن: «' + R.alert_text + '»' + (R.alert_until ? ' حتى ' + new Date(R.alert_until).toTimeString().slice(0, 5) : '');
+}
+function rReady() { const n = R.ready_nums || []; $('#rdList').innerHTML = n.length ? n.slice().reverse().map(x => `<button type="button" data-act="rddel" data-n="${esc(x)}">${esc(x)}<small>اضغط للإزالة</small></button>`).join('') : '<span class="empty">لا توجد أرقام الآن</span>'; }
+function fillCfg() { if (cfgDirty || busy('#fCfg')) return; $('#gName').value = R.name || ''; $('#gCur').value = R.currency || ''; $('#gTick').value = R.ticker || ''; $('#gQr').value = R.qr_url || ''; ({ night: $('#thN'), saffron: $('#thS'), tomato: $('#thT') }[R.theme] || $('#thN')).checked = true; }
+function rPanel() {
+  if (!R) return;
+  rHead(); rPv(); rCatsSel();
+  if (busy('#menuList')) pend = true; else rMenu();
+  if (busy('#scList')) pend = true; else rScreens();
+  rOffers(); rReady(); rPages(); rAlert(); fillCfg();
+}
+document.addEventListener('focusout', () => setTimeout(() => { if (pend && !busy('#menuList') && !busy('#scList')) { pend = false; rPanel(); } }, 60));
+$('#lLay').innerHTML = LAYOUTS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+$('#tvUrl').textContent = TV_URL.replace(/^https?:\/\//, '');
+
+/* ---------- الأوامر ---------- */
+function tab(t) { document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.t === t))); document.querySelectorAll('.tab').forEach(s => s.classList.toggle('on', s.id === 't-' + t)); }
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (b) tab(b.dataset.t); });
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b || !R) return; const a = b.dataset.act, id = b.dataset.id;
+  if (a === 'pairtv') { window.open(TV_URL, '_blank'); return; }
+  if (a === 'open') { const s = st.screens.find(x => x.id === id); if (s) window.open(TV_URL + '#t=' + s.token, '_blank'); return; }
+  if (a === 'mv') { const t = b.dataset.t, list = t === 'categories' ? st.cats : t === 'items' ? st.items.filter(x => x.category_id === (st.items.find(y => y.id === id) || {}).category_id) : st.offers; return act(() => move(t, list, id, Number(b.dataset.d))); }
+  if (a === 'del') { if (!armed(b)) return; return act(() => del(b.dataset.t, id), 'تم الحذف'); }
+  if (a === 'av') { const i = st.items.find(x => x.id === id); if (i) return act(() => upd('items', id, { available: i.available === false }), i.available === false ? '«' + i.name + '» متوفر من جديد' : '«' + i.name + '» يظهر الآن كـ«نفد»'); }
+  if (a === 'ied') { const i = st.items.find(x => x.id === id); if (!i) return; editItem = id; $('#iName').value = i.name; $('#iPrice').value = money(i.price); $('#iCat').value = i.category_id; $('#iDesc').value = i.description || ''; $('#iStar').checked = !!i.featured; $('#iTitle').textContent = 'تعديل: ' + i.name; $('#iBtn').textContent = 'احفظ التعديل'; $('#iCancel').hidden = false; $('#fItem').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (a === 'ofon') { const o = st.offers.find(x => x.id === id); if (o) return act(() => upd('offers', id, { active: o.active === false })); }
+  if (a === 'oed') { const o = st.offers.find(x => x.id === id); if (!o) return; editOff = id; $('#oName').value = o.title; $('#oPrice').value = money(o.price); $('#oOld').value = money(o.old_price); $('#oNote').value = o.note || ''; $('#oDur').value = String(o.duration || 8); $('#oD1').value = o.d_from || ''; $('#oD2').value = o.d_to || ''; $('#oT1').value = o.t_from || ''; $('#oT2').value = o.t_to || ''; setDays(o.days); dateTxt(); $('#oTitle').textContent = 'تعديل: ' + o.title; $('#oBtn').textContent = 'احفظ التعديل'; $('#oCancel').hidden = false; $('#fOff').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (a === 'prev') { pvId = id; pvPage = null; rPv(); $('#pvStage').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  if (a === 'ren') { const s = st.screens.find(x => x.id === id); if (!s) return; const li = b.closest('.scr'); const h = li.querySelector('.sh b'); const inp = document.createElement('input'); inp.value = s.name; inp.setAttribute('aria-label', 'اسم الشاشة'); h.replaceWith(inp); inp.focus(); inp.select(); const done = () => { const v = inp.value.trim(); if (v && v !== s.name) act(() => upd('screens', id, { name: v })); else rScreens(); }; inp.addEventListener('blur', done, { once: true }); inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') inp.blur(); }); return; }
+  if (a === 'rddel') { const n = (R.ready_nums || []).filter(x => x !== b.dataset.n); return act(() => updR({ ready_nums: n })); }
+  if (a === 'rdclear') { if (!armed(b)) return; return act(() => updR({ ready_nums: [] })); }
+  if (a === 'logorm') return act(() => updR({ logo_url: '' }), 'أُزيل الشعار');
+  if (a === 'logout') { await sb.auth.signOut(); return; }
+  if (a === 'pgsample') return act(() => ins('pages', { name: 'مثال: طبق اليوم', html: SAMPLE_HTML, ord: st.pages.length }), 'أُضيفت صفحة المثال. اختر «معاينة» لتراها.');
+  if (a === 'pgprev') { pvPage = id; rPv(); $('#pvStage').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+  if (a === 'pged') { const p = st.pages.find(x => x.id === id); if (!p) return; editPage = id; $('#pgName').value = p.name; $('#pgCode').value = p.html; $('#pgTitle').textContent = 'تعديل: ' + p.name; $('#pgCancel').hidden = false; $('#fPage').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (a === 'pgdl') { const p = st.pages.find(x => x.id === id); if (!p) return; const u = URL.createObjectURL(new Blob([p.html], { type: 'text/html' })); const l = document.createElement('a'); l.href = u; l.download = (p.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'page') + '.html'; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); return; }
+  if (a === 'pladd') { const s = st.screens.find(x => x.id === id); if (!s) return; const pl = [...(s.playlist || [])]; if (!pl.length) pl.push({ kind: s.layout || 'split', page_id: s.page_id || null, seconds: 30 }); pl.push({ kind: st.pages.length ? 'html' : 'offers', page_id: st.pages[0] ? st.pages[0].id : null, seconds: 20 }); return act(() => upd('screens', id, { playlist: pl })); }
+  if (a === 'pldel') { const s = st.screens.find(x => x.id === id); if (!s) return; const pl = (s.playlist || []).filter((_, i) => i !== Number(b.dataset.i)); return act(() => upd('screens', id, { playlist: pl.length > 1 ? pl : [] }), pl.length > 1 ? null : 'أُوقف التناوب'); }
+  if (a === 'plclear') return act(() => upd('screens', id, { playlist: [] }), 'أُوقف التناوب');
+  if (a === 'alclear') return act(() => updR({ alert_text: '', alert_until: null }), 'أُزيلت الرسالة من الشاشات');
+  if (a === 'demo') { b.disabled = true; return act(demo, 'أُضيف مينيو تجريبي. عدّله أو احذفه متى شئت.'); }
+});
+document.addEventListener('change', e => {
+  const t = e.target; if (!R) return;
+  if (t.classList.contains('pin')) { const v = Number(t.value); if (t.value === '' || !isFinite(v)) return; act(() => upd('items', t.dataset.id, { price: v }), 'تم تحديث السعر على الشاشة'); }
+  else if (t.classList.contains('sly')) act(() => upd('screens', t.dataset.id, { layout: t.value }));
+  else if (t.classList.contains('spg')) act(() => upd('screens', t.dataset.id, { page_id: t.value || null }));
+  else if (t.classList.contains('sor')) act(() => upd('screens', t.dataset.id, { orientation: t.value }));
+  else if (t.classList.contains('sof') || t.classList.contains('sot')) { const li = t.closest('.scr'); act(() => upd('screens', t.dataset.id, { open_from: li.querySelector('.sof').value || null, open_to: li.querySelector('.sot').value || null })); }
+  else if (t.closest('.plist')) { const box = t.closest('.plist'), pl = [...box.querySelectorAll('.prow2')].map(r => { const k = r.querySelector('.plk').value, pp = r.querySelector('.plp'); return { kind: k, page_id: k === 'html' ? (pp ? pp.value || null : (st.pages[0] ? st.pages[0].id : null)) : null, seconds: Math.max(5, Number(r.querySelector('.pls').value) || 20) }; }); act(() => upd('screens', box.dataset.id, { playlist: pl })); }
+  else if (t.classList.contains('scc')) { const id = t.dataset.id, boxes = [...document.querySelectorAll(`.scc[data-id="${CSS.escape(id)}"]`)], on = boxes.filter(x => x.checked).map(x => x.value); act(() => upd('screens', id, { category_ids: on.length === boxes.length ? [] : on })); }
+});
+
+function resetItem() { editItem = null; $('#fItem').reset(); $('#iTitle').textContent = 'صنف جديد'; $('#iBtn').textContent = 'أضف الصنف'; $('#iCancel').hidden = true; }
+function resetOff() { editOff = null; $('#fOff').reset(); $('#oDur').value = '8'; dateTxt(); $('#oTitle').textContent = 'عرض جديد'; $('#oBtn').textContent = 'أضف العرض'; $('#oCancel').hidden = true; }
+$('#iCancel').onclick = resetItem; $('#oCancel').onclick = resetOff;
+function dateTxt() { $('#oD1t').textContent = M.fd($('#oD1').value); $('#oD2t').textContent = M.fd($('#oD2').value); }
+$('#oDays').insertAdjacentHTML('beforeend', M.DAYS.map((d, i) => `<label class="ck"><input type="checkbox" id="oDay${i}" value="${i}"> ${d}</label>`).join(''));
+const getDays = () => [...document.querySelectorAll('#oDays input:checked')].map(x => Number(x.value));
+const setDays = a => document.querySelectorAll('#oDays input').forEach(x => x.checked = (a || []).includes(Number(x.value)));
+$('#oD1').addEventListener('input', dateTxt); $('#oD2').addEventListener('input', dateTxt);
+
+$('#fCat').addEventListener('submit', async e => { e.preventDefault(); const name = $('#cName').value.trim(); if (!name) return;
+  if (await act(() => ins('categories', { name, t_from: $('#cFrom').value || null, t_to: $('#cTo').value || null, ord: st.cats.length }), 'أُضيف القسم «' + name + '»')) $('#fCat').reset(); });
+$('#fItem').addEventListener('submit', async e => { e.preventDefault();
+  if (!st.cats.length) { toast('أضف قسماً أولاً'); $('#dCat').open = true; return; }
+  const d = { name: $('#iName').value.trim(), price: Number($('#iPrice').value), category_id: $('#iCat').value, description: $('#iDesc').value.trim(), featured: $('#iStar').checked };
+  if (editItem) { if (await act(() => upd('items', editItem, d), 'تم حفظ التعديل')) resetItem(); }
+  else { const c = d.category_id; if (await act(() => ins('items', { ...d, available: true, ord: st.items.filter(x => x.category_id === c).length }), 'أُضيف «' + d.name + '»')) { resetItem(); $('#iCat').value = c; } }
+});
+$('#fOff').addEventListener('submit', async e => { e.preventDefault(); const btn = $('#oBtn'); btn.disabled = true;
+  try {
+    const f = $('#oImg').files[0]; let img = null;
+    if (f) { btn.textContent = 'جارٍ رفع الصورة…'; img = await upImg(f, 1920); }
+    const p = $('#oPrice').value, o = $('#oOld').value;
+    const d = { title: $('#oName').value.trim(), note: $('#oNote').value.trim(), price: p === '' ? null : Number(p), old_price: o === '' ? null : Number(o), duration: Number($('#oDur').value) || 8, d_from: $('#oD1').value || null, d_to: $('#oD2').value || null, t_from: $('#oT1').value || null, t_to: $('#oT2').value || null, days: getDays().length === 7 ? [] : getDays() };
+    if (img) d.image_url = img;
+    const ok = editOff ? await act(() => upd('offers', editOff, d), 'تم حفظ العرض') : await act(() => ins('offers', { ...d, active: true, ord: st.offers.length }), 'أُضيف العرض، وسيظهر في وقته');
+    if (ok) resetOff();
+  } catch (err) { toast(errMsg(err)); }
+  finally { btn.disabled = false; btn.textContent = editOff ? 'احفظ التعديل' : 'أضف العرض'; }
+});
+$('#fLink').addEventListener('submit', async e => { e.preventDefault(); const code = $('#lCode').value.replace(/\D/g, '');
+  if (code.length !== 6) return toast('الرمز يتكون من 6 أرقام');
+  const ok = await act(() => q(sb.rpc('pair_claim', { p_code: code, p_name: $('#lName').value.trim(), p_layout: $('#lLay').value })), 'تم ربط الشاشة. ستظهر على التلفاز خلال ثوانٍ.');
+  if (ok) { $('#fLink').reset(); $('#lLay').value = 'split'; }
+});
+function resetPage() { editPage = null; $('#fPage').reset(); $('#pgTitle').textContent = 'صفحة HTML جديدة'; $('#pgCancel').hidden = true; }
+$('#pgCancel').onclick = resetPage;
+$('#pgFile').addEventListener('change', e => { const f = e.target.files[0]; if (f && !$('#pgName').value) $('#pgName').value = f.name.replace(/\.html?$/i, ''); });
+$('#fPage').addEventListener('submit', async e => { e.preventDefault();
+  let html = $('#pgCode').value; const f = $('#pgFile').files[0];
+  if (f) { if (f.size > 3e6) return toast('الملف أكبر من 3 ميغا. صغّر الصور داخله أو ضعها على روابط https.'); html = await f.text(); }
+  if (!html.trim()) return toast('اختر ملف HTML أو الصق الكود');
+  if (html.length > 3e6) return toast('الصفحة أكبر من 3 ميغا.');
+  if (!/<[a-z!]/i.test(html)) return toast('هذا لا يبدو كود HTML');
+  const d = { name: $('#pgName').value.trim() || 'صفحة', html, updated_at: new Date().toISOString() };
+  const ok = editPage ? await act(() => upd('pages', editPage, d), 'حُفظت الصفحة، وتتحدث على الشاشات خلال ثوانٍ') : await act(() => ins('pages', { ...d, ord: st.pages.length }), 'أُضيفت الصفحة. اخترها لشاشة من تبويب «الشاشات».');
+  if (ok) resetPage();
+});
+$('#fAlert').addEventListener('submit', e => { e.preventDefault(); const t = $('#alText').value.trim(); if (!t) return; const m = Number($('#alDur').value);
+  act(() => updR({ alert_text: t, alert_until: m ? new Date(Date.now() + m * 60e3).toISOString() : null }), 'الرسالة معروضة الآن على كل الشاشات').then(ok => { if (ok) $('#alText').value = ''; }); });
+$('#fReady').addEventListener('submit', async e => { e.preventDefault(); const n = $('#rNum').value.trim(); if (!n) return;
+  const nums = [...(R.ready_nums || []).filter(x => x !== n), n].slice(-12);
+  if (await act(() => updR({ ready_nums: nums }), 'الطلب ' + n + ' معروض كـ«جاهز»')) { $('#rNum').value = ''; $('#rNum').focus(); } });
+$('#fCfg').addEventListener('input', () => cfgDirty = true);
+$('#fCfg').addEventListener('submit', async e => { e.preventDefault();
+  try {
+    const f = $('#gLogo').files[0];
+    const d = { name: $('#gName').value.trim(), currency: $('#gCur').value.trim() || 'درهم', ticker: $('#gTick').value.trim(), theme: (document.querySelector('input[name=th]:checked') || {}).value || 'night' };
+    const qr = $('#gQr').value.trim(); if (qr && !/^https:\/\//.test(qr)) return toast('رابط QR يجب أن يبدأ بـ https://'); d.qr_url = qr;
+    if (f) d.logo_url = await upImg(f, 400);
+    if (await act(() => updR(d), 'حُفظت الإعدادات')) { cfgDirty = false; $('#gLogo').value = ''; fillCfg(); }
+  } catch (err) { toast(errMsg(err)); }
+});
+
+/* ---------- مينيو تجريبي ---------- */
+async function demo() {
+  const cats = [['الفطور', '07:00', '11:30'], ['الأطباق الرئيسية', '12:00', '23:30'], ['المشروبات', null, null], ['الحلويات', null, null]];
+  const made = await q(sb.from('categories').insert(cats.map(([name, t_from, t_to], i) => ({ restaurant_id: R.id, name, t_from, t_to, ord: i }))).select());
+  const id = n => made.find(c => c.name === n).id;
+  const it = [['الفطور', 'فطور مغربي كامل', 35, 'مسمن، بغرير، زيت زيتون، عسل، أتاي', true], ['الفطور', 'مسمن بالعسل', 12], ['الفطور', 'بغرير وأملو', 15],
+    ['الأطباق الرئيسية', 'طاجين الدجاج بالليمون والزيتون', 55, '', true], ['الأطباق الرئيسية', 'طاجين اللحم بالبرقوق', 75], ['الأطباق الرئيسية', 'كسكس سبع خضاري', 60, 'كل يوم جمعة'], ['الأطباق الرئيسية', 'سمك مقلي مشكّل', 80],
+    ['المشروبات', 'أتاي بالنعناع', 10], ['المشروبات', 'قهوة نص نص', 12], ['المشروبات', 'عصير برتقال طبيعي', 15], ['المشروبات', 'عصير أفوكا بالفواكه الجافة', 22, '', true],
+    ['الحلويات', 'كعب غزال (4 قطع)', 20], ['الحلويات', 'سلطة فواكه', 18]];
+  await q(sb.from('items').insert(it.map(([c, name, price, description, featured], i) => ({ restaurant_id: R.id, category_id: id(c), name, price, description: description || '', featured: !!featured, ord: i }))));
+  await q(sb.from('offers').insert([
+    { restaurant_id: R.id, title: 'عرض العائلة', note: '2 طاجين + 4 مشروبات + سلطة', price: 160, old_price: 190, ord: 0 },
+    { restaurant_id: R.id, title: 'فطور الصباح + عصير', note: 'كل يوم قبل 11:30', price: 39, old_price: 47, t_from: '07:00', t_to: '11:30', ord: 1 }
+  ]));
+}
+
+/* ---------- الروابط ---------- */
+function route() {
+  const m = location.hash.match(/^#link-(\d{6})$/);
+  if (m && R) { tab('scr'); $('#lCode').value = m[1]; history.replaceState(null, '', location.pathname); $('#fLink').scrollIntoView({ block: 'start' }); toast('الرمز جاهز. اختر ما تعرضه الشاشة ثم اضغط «اربط الشاشة».'); }
+}
+addEventListener('hashchange', route);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && R) load().catch(() => {}); });
+setInterval(() => { if (R && !document.hidden) load().catch(() => {}); }, 60000);
+
+sb.auth.getSession().then(({ data }) => { if (!user) { user = data.session ? data.session.user : null; start(); } });
+}
+</script>
+</body>
+</html>

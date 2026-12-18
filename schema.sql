@@ -1,0 +1,299 @@
+-- =====================================================================
+-- MenuTV — قاعدة البيانات
+-- شغّل هذا الملف كاملاً مرة واحدة في: Supabase ← SQL Editor ← New query ← Run
+-- يمكن إعادة تشغيله بأمان (لا يحذف البيانات الموجودة).
+-- =====================================================================
+
+create extension if not exists pgcrypto;
+
+-- ---------- الجداول ----------
+create table if not exists public.restaurants (
+  id          uuid primary key default gen_random_uuid(),
+  owner       uuid not null unique references auth.users(id) on delete cascade,
+  name        text not null default 'مطعمي',
+  currency    text not null default 'درهم',
+  theme       text not null default 'night' check (theme in ('night','saffron','tomato')),
+  ticker      text not null default '',
+  qr_url      text not null default '',
+  logo_url    text not null default '',
+  ready_nums  text[] not null default '{}',
+  alert_text  text not null default '',
+  alert_until timestamptz,
+  rev         bigint not null default 1,
+  created_at  timestamptz not null default now()
+);
+
+create table if not exists public.categories (
+  id            uuid primary key default gen_random_uuid(),
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  name          text not null,
+  t_from        text,            -- 'HH:MM' أو فارغ = طول اليوم
+  t_to          text,
+  ord           int  not null default 0,
+  created_at    timestamptz not null default now()
+);
+
+create table if not exists public.items (
+  id            uuid primary key default gen_random_uuid(),
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  category_id   uuid not null references public.categories(id) on delete cascade,
+  name          text not null,
+  description   text not null default '',
+  price         numeric(10,2) not null default 0,
+  featured      boolean not null default false,
+  available     boolean not null default true,
+  ord           int  not null default 0,
+  created_at    timestamptz not null default now()
+);
+
+create table if not exists public.offers (
+  id            uuid primary key default gen_random_uuid(),
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  title         text not null,
+  note          text not null default '',
+  price         numeric(10,2),
+  old_price     numeric(10,2),
+  image_url     text not null default '',
+  duration      int  not null default 8 check (duration between 3 and 60),
+  d_from        date,
+  d_to          date,
+  t_from        text,
+  t_to          text,
+  days          int[] not null default '{}',   -- 0=الأحد … 6=السبت، فارغ = كل الأيام
+  active        boolean not null default true,
+  ord           int  not null default 0,
+  created_at    timestamptz not null default now()
+);
+
+create table if not exists public.pages (
+  id            uuid primary key default gen_random_uuid(),
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  name          text not null default 'صفحة',
+  html          text not null default '' check (length(html) <= 3000000),
+  ord           int  not null default 0,
+  updated_at    timestamptz not null default now(),
+  created_at    timestamptz not null default now()
+);
+
+create table if not exists public.screens (
+  id            uuid primary key default gen_random_uuid(),
+  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
+  name          text not null default 'شاشة',
+  layout        text not null default 'split',
+  page_id       uuid references public.pages(id) on delete set null,
+  playlist      jsonb not null default '[]',   -- [{kind, page_id, seconds}] للتناوب
+  orientation   text not null default 'landscape',
+  open_from     text,
+  open_to       text,
+  category_ids  uuid[] not null default '{}',
+  token         uuid not null unique default gen_random_uuid(),  -- مفتاح التلفاز السري
+  last_seen     timestamptz,
+  ord           int  not null default 0,
+  created_at    timestamptz not null default now()
+);
+
+create table if not exists public.pairings (
+  code          text primary key,
+  device_secret uuid not null,
+  screen_id     uuid references public.screens(id) on delete cascade,
+  created_at    timestamptz not null default now()
+);
+
+-- ترقية قاعدة موجودة من النسخة الأولى (لا تفعل شيئاً في التثبيت الجديد)
+alter table public.restaurants add column if not exists alert_text text not null default '';
+alter table public.restaurants add column if not exists alert_until timestamptz;
+alter table public.offers  add column if not exists days int[] not null default '{}';
+alter table public.screens add column if not exists page_id uuid references public.pages(id) on delete set null;
+alter table public.screens add column if not exists playlist jsonb not null default '[]';
+alter table public.screens add column if not exists orientation text not null default 'landscape';
+alter table public.screens add column if not exists open_from text;
+alter table public.screens add column if not exists open_to text;
+alter table public.screens drop constraint if exists screens_layout_check;
+alter table public.screens drop constraint if exists screens_orientation_check;
+alter table public.screens add constraint screens_orientation_check check (orientation in ('landscape','portrait','rot90','rot270'));
+alter table public.screens add constraint screens_layout_check check (layout in ('menu','offers','split','ready','html'));
+
+create index if not exists pages_rest_idx      on public.pages(restaurant_id);
+create index if not exists categories_rest_idx on public.categories(restaurant_id);
+create index if not exists items_rest_idx      on public.items(restaurant_id);
+create index if not exists offers_rest_idx     on public.offers(restaurant_id);
+create index if not exists screens_rest_idx    on public.screens(restaurant_id);
+
+-- ---------- مطعم المستخدم الحالي ----------
+create or replace function public.my_restaurant() returns uuid
+language sql stable security definer set search_path = public as $$
+  select id from public.restaurants where owner = auth.uid() limit 1
+$$;
+
+-- ---------- الحماية (كل مطعم يرى ويعدّل بياناته فقط) ----------
+alter table public.restaurants enable row level security;
+alter table public.categories  enable row level security;
+alter table public.items       enable row level security;
+alter table public.offers      enable row level security;
+alter table public.screens     enable row level security;
+alter table public.pages       enable row level security;
+alter table public.pairings    enable row level security;   -- بدون سياسات: الوصول فقط عبر الدوال أسفله
+
+drop policy if exists r_own on public.restaurants;
+create policy r_own on public.restaurants for all to authenticated
+  using (owner = auth.uid()) with check (owner = auth.uid());
+
+do $$
+declare t text;
+begin
+  foreach t in array array['categories','items','offers','screens','pages'] loop
+    execute format('drop policy if exists own on public.%I', t);
+    execute format('create policy own on public.%I for all to authenticated using (restaurant_id = public.my_restaurant()) with check (restaurant_id = public.my_restaurant())', t);
+  end loop;
+end $$;
+
+-- صلاحيات الوصول للجداول (مع الحماية أعلاه)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.restaurants, public.categories, public.items,
+      public.offers, public.pages, public.screens to authenticated;
+revoke all on public.pairings from anon, authenticated;
+
+-- ---------- رقم النسخة: يزيد مع كل تغيير، والتلفاز يراقبه ----------
+create or replace function public.bump_rev() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare rid uuid;
+begin
+  if tg_op = 'DELETE' then rid := old.restaurant_id; else rid := new.restaurant_id; end if;
+  if tg_table_name = 'screens' and tg_op = 'UPDATE'
+     and (to_jsonb(new) - 'last_seen') = (to_jsonb(old) - 'last_seen') then
+    return null;  -- تحديث last_seen فقط لا يغيّر الشاشة
+  end if;
+  update public.restaurants set rev = rev + 1 where id = rid;
+  return null;
+end $$;
+
+create or replace function public.rest_rev() returns trigger
+language plpgsql as $$
+begin
+  if new.rev is not distinct from old.rev then new.rev := old.rev + 1; end if;
+  return new;
+end $$;
+
+drop trigger if exists rest_rev on public.restaurants;
+create trigger rest_rev before update on public.restaurants for each row execute function public.rest_rev();
+
+do $$
+declare t text;
+begin
+  foreach t in array array['categories','items','offers','screens','pages'] loop
+    execute format('drop trigger if exists bump_rev on public.%I', t);
+    execute format('create trigger bump_rev after insert or update or delete on public.%I for each row execute function public.bump_rev()', t);
+  end loop;
+end $$;
+
+-- ---------- ربط التلفاز برمز من 6 أرقام ----------
+-- 1) التلفاز يطلب رمزاً
+create or replace function public.pair_create() returns json
+language plpgsql security definer set search_path = public as $$
+declare c text; s uuid := gen_random_uuid(); n int := 0;
+begin
+  delete from public.pairings where created_at < now() - interval '1 hour';
+  loop
+    c := (100000 + floor(random() * 900000))::int::text;
+    begin
+      insert into public.pairings(code, device_secret) values (c, s);
+      exit;
+    exception when unique_violation then
+      n := n + 1; if n > 20 then raise exception 'no_code'; end if;
+    end;
+  end loop;
+  return json_build_object('code', c, 'secret', s);
+end $$;
+
+-- 2) صاحب المطعم يكتب الرمز في لوحة التحكم
+create or replace function public.pair_claim(p_code text, p_name text, p_layout text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare r uuid := public.my_restaurant(); sid uuid; o int;
+begin
+  if r is null then raise exception 'no_restaurant'; end if;
+  perform 1 from public.pairings
+    where code = p_code and screen_id is null and created_at > now() - interval '15 minutes'
+    for update;
+  if not found then raise exception 'invalid_code'; end if;
+  select coalesce(max(ord) + 1, 0) into o from public.screens where restaurant_id = r;
+  insert into public.screens(restaurant_id, name, layout, ord)
+    values (r, coalesce(nullif(trim(p_name), ''), 'شاشة ' || (o + 1)), coalesce(nullif(p_layout, ''), 'split'), o)
+    returning id into sid;
+  update public.pairings set screen_id = sid where code = p_code;
+  return sid;
+end $$;
+
+-- 3) التلفاز يسأل: هل رُبطت؟ (يرجع مفتاح الشاشة مرة واحدة)
+create or replace function public.pair_status(p_code text, p_secret uuid) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare t uuid;
+begin
+  select s.token into t
+    from public.pairings p join public.screens s on s.id = p.screen_id
+   where p.code = p_code and p.device_secret = p_secret;
+  if t is not null then delete from public.pairings where code = p_code; end if;
+  return t;
+end $$;
+
+-- ---------- ما يقرؤه التلفاز ----------
+create or replace function public.tv_rev(p_token uuid) returns bigint
+language plpgsql security definer set search_path = public as $$
+declare v bigint;
+begin
+  update public.screens set last_seen = now()
+   where token = p_token and (last_seen is null or last_seen < now() - interval '1 minute');
+  select r.rev into v from public.screens s join public.restaurants r on r.id = s.restaurant_id where s.token = p_token;
+  return v;  -- null = الشاشة حُذفت
+end $$;
+
+create or replace function public.tv_payload(p_token uuid) returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object(
+    'now', now(),
+    'restaurant', (select json_build_object('name', r.name, 'currency', r.currency, 'theme', r.theme, 'ticker', r.ticker,
+                    'qr_url', r.qr_url, 'logo_url', r.logo_url, 'ready_nums', r.ready_nums, 'rev', r.rev,
+                    'alert_text', r.alert_text, 'alert_until', r.alert_until)
+                   from public.restaurants r where r.id = s.restaurant_id),
+    'screen', json_build_object('id', s.id, 'name', s.name, 'layout', s.layout, 'category_ids', s.category_ids,
+                    'page_id', s.page_id, 'playlist', s.playlist, 'orientation', s.orientation,
+                    'open_from', s.open_from, 'open_to', s.open_to),
+    'pages', coalesce((select json_agg(json_build_object('id', p.id, 'name', p.name, 'html', p.html, 'updated_at', p.updated_at))
+        from public.pages p where p.restaurant_id = s.restaurant_id
+         and (p.id = s.page_id or p.id::text in (select x->>'page_id' from jsonb_array_elements(s.playlist) x))), '[]'::json),
+    'categories', coalesce((select json_agg(c order by c.ord) from
+        (select id, name, t_from, t_to, ord from public.categories where restaurant_id = s.restaurant_id) c), '[]'::json),
+    'items', coalesce((select json_agg(i order by i.ord) from
+        (select id, category_id, name, description, price, featured, available, ord from public.items where restaurant_id = s.restaurant_id) i), '[]'::json),
+    'offers', coalesce((select json_agg(o order by o.ord) from
+        (select id, title, note, price, old_price, image_url, duration, d_from, d_to, t_from, t_to, days, active, ord from public.offers where restaurant_id = s.restaurant_id) o), '[]'::json)
+  )
+  from public.screens s where s.token = p_token
+$$;
+
+revoke all on function public.pair_create()                  from public;
+revoke all on function public.pair_status(text, uuid)        from public;
+revoke all on function public.pair_claim(text, text, text)   from public;
+revoke all on function public.tv_rev(uuid)                   from public;
+revoke all on function public.tv_payload(uuid)               from public;
+grant execute on function public.pair_create()                to anon, authenticated;
+grant execute on function public.pair_status(text, uuid)      to anon, authenticated;
+grant execute on function public.tv_rev(uuid)                 to anon, authenticated;
+grant execute on function public.tv_payload(uuid)             to anon, authenticated;
+grant execute on function public.pair_claim(text, text, text) to authenticated;
+grant execute on function public.my_restaurant()              to authenticated;
+
+-- ---------- الصور (الشعار وصور العروض) ----------
+insert into storage.buckets (id, name, public) values ('media', 'media', true)
+on conflict (id) do nothing;
+
+drop policy if exists media_read   on storage.objects;
+drop policy if exists media_insert on storage.objects;
+drop policy if exists media_update on storage.objects;
+drop policy if exists media_delete on storage.objects;
+create policy media_read on storage.objects for select using (bucket_id = 'media');
+create policy media_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'media' and (storage.foldername(name))[1] = public.my_restaurant()::text);
+create policy media_update on storage.objects for update to authenticated
+  using (bucket_id = 'media' and (storage.foldername(name))[1] = public.my_restaurant()::text);
+create policy media_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'media' and (storage.foldername(name))[1] = public.my_restaurant()::text);
