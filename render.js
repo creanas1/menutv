@@ -124,6 +124,11 @@
       if (!D || !D.screen || !D.restaurant) { root.className = 'tv th-night'; root.innerHTML = '<div class="tvmsg">لا توجد شاشة</div>'; frameKey = ''; tbKey = ''; return; }
       setShape();
       const r = D.restaurant, s = D.screen, P = portrait(), body = parts();
+      if (r.status && r.status !== 'active') {
+        frameKey = ''; tbKey = ''; const tb = root.querySelector(':scope>.tbar'); if (tb) tb.remove();
+        body.innerHTML = `<div class="closed">${logo(r, 'plg')}<h1>${esc(r.name || '')}</h1><p>${r.status === 'suspended' ? 'هذه الشاشة متوقفة مؤقتاً' : 'الحساب بانتظار التفعيل'}</p></div>`;
+        return overlay();
+      }
       if ((s.open_from && s.open_to) && !inTime(s.open_from, s.open_to)) {
         frameKey = ''; ticker('closed');
         body.innerHTML = `<div class="closed">${logo(r, 'plg')}<h1>${esc(r.name || '')}</h1><p>مغلق الآن · نفتح على الساعة ${esc(s.open_from)}</p></div>`;

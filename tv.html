@@ -94,7 +94,7 @@ async function startShow() {
 
 /* ---------- الربط ---------- */
 function pairHTML() {
-  const q = M.qrSvg(PANEL + '#link-' + pair.code);
+  const q = pair.show_qr === false ? '' : M.qrSvg(PANEL + '#link-' + pair.code);
   root.className = 'tv th-night';
   root.innerHTML = `<div class="pair"><span class="plg">${M.esc((CFG.APP_NAME || 'M').charAt(0))}</span><h1>اربط هذه الشاشة بمطعمك</h1><div class="prow"><div class="pcode"><p>اكتب هذا الرمز في لوحة التحكم:</p><div class="code">${pair.code.split('').map(d => `<b>${d}</b>`).join('')}</div><ol><li>افتح لوحة التحكم على هاتفك</li><li>الشاشات ← اربط تلفازاً جديداً</li><li>اكتب الرمز واضغط «اربط الشاشة»</li></ol></div>${q ? `<div class="pqr">${q}<span>أو امسح الرمز بهاتفك</span></div>` : ''}</div><small>يتجدد الرمز تلقائياً كل 15 دقيقة</small></div>`;
   root.dataset.rot = ''; if (root._fit) root._fit();

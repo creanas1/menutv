@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>لوحة المدير</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="panel.css">
+<style>
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:18px 0}
+.stat{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:14px}
+.stat b{display:block;font:700 30px 'Readex Pro'}.stat span{color:var(--mut);font-size:14px}
+.stat.warn b{color:var(--acc)}
+.flt{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.flt button{border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:8px 14px;min-height:42px;font-weight:600}
+.flt button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.flt input{flex:1;min-width:200px}
+.ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.acc{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:8px}
+.acc.pending{border-color:#f2a900;background:#fffbf0}
+.ah{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.ah b{font-size:17px}
+.badge{font-size:13px;font-weight:700;border-radius:99px;padding:3px 12px}
+.badge.pending{background:#fff1c7;color:#8a5a00}.badge.active{background:#e3f4ea;color:var(--ok)}.badge.suspended{background:#fde3dd;color:var(--acc)}
+.badge.adm{background:var(--ink);color:#fff}
+.meta{display:flex;gap:6px 16px;flex-wrap:wrap;color:var(--mut);font-size:14px}
+.ok-b{background:var(--ok)!important;color:#fff!important;border-color:var(--ok)!important}
+.sw2{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.sw2:first-of-type{border-top:0}
+.sw2 small{display:block;color:var(--mut)}
+.sw2 input{width:22px;height:22px;flex:none}
+</style>
+</head>
+<body>
+<div class="boot" id="boot">جارٍ التحميل…</div>
+
+<section class="auth" id="noauth" hidden>
+  <div class="card">
+    <span class="mk">M</span>
+    <h1>لوحة المدير</h1>
+    <p class="lead" id="naMsg">سجّل الدخول أولاً بحساب المدير.</p>
+    <a class="pri" href="index.html" style="display:block;text-align:center;text-decoration:none">الذهاب إلى صفحة الدخول</a>
+  </div>
+</section>
+
+<div id="app" hidden>
+<header class="top"><div class="wrap">
+  <div class="brand"><span class="mk">M</span><div><h1>لوحة المدير</h1><span class="chip" id="who"></span></div></div>
+  <a class="tvbtn" href="index.html" style="text-decoration:none;display:inline-flex;align-items:center">لوحة مطعمي</a>
+</div></header>
+
+<main class="wrap" style="padding-bottom:60px">
+  <div class="stats" id="stats"></div>
+
+  <form class="box" id="fSet">
+    <h3>إعدادات عامة لكل المطاعم</h3>
+    <label class="sw2"><span>إظهار رمز QR في شاشة الربط على التلفاز<small>إذا أطفأته يظهر الرمز من 6 أرقام فقط.</small></span><input type="checkbox" id="sQr"></label>
+    <label class="sw2"><span>قبول تسجيلات جديدة<small>كل حساب جديد يبقى «بانتظار الموافقة» حتى توافق عليه هنا. أطفئه لإغلاق التسجيل تماماً.</small></span><input type="checkbox" id="sSign"></label>
+    <div class="acts"><button class="pri" type="submit">احفظ الإعدادات</button></div>
+  </form>
+
+  <div class="box">
+    <h3>الحسابات</h3>
+    <div class="flt" id="flt">
+      <button type="button" data-f="all" aria-pressed="true">الكل</button>
+      <button type="button" data-f="pending" aria-pressed="false">بانتظار الموافقة</button>
+      <button type="button" data-f="active" aria-pressed="false">مفعّلة</button>
+      <button type="button" data-f="suspended" aria-pressed="false">موقوفة</button>
+      <input id="q" type="search" placeholder="ابحث بالبريد أو اسم المطعم" aria-label="بحث">
+    </div>
+    <ul class="ul" id="list"></ul>
+  </div>
+</main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const CFG = window.MTV_CONFIG, $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+let me = null, rows = [], filter = 'all';
+const ST = { pending: 'بانتظار الموافقة', active: 'مفعّل', suspended: 'موقوف' };
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 3500); }
+async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
+function show(id) { ['boot', 'noauth', 'app'].forEach(x => $('#' + x).hidden = x !== id); }
+function ago(t) { if (!t) return 'لم يدخل بعد'; const m = Math.round((Date.now() - new Date(t)) / 60000); if (m < 1) return 'الآن'; if (m < 60) return 'منذ ' + m + ' دقيقة'; const h = Math.round(m / 60); if (h < 24) return 'منذ ' + h + ' ساعة'; return 'منذ ' + Math.round(h / 24) + ' يوم'; }
+const day = t => t ? new Date(t).toLocaleDateString('ar-MA', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+function armed(b) { if (b.dataset.armed) return true; b.dataset.armed = '1'; const t = b.textContent; b.textContent = 'اضغط مرة أخرى للتأكيد'; b.classList.add('warn'); setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = t; b.classList.remove('warn'); } }, 3500); return false; }
+
+async function load() {
+  rows = await q(sb.rpc('admin_list'));
+  const s = await q(sb.rpc('public_settings'));
+  if (!document.activeElement || !$('#fSet').contains(document.activeElement)) { $('#sQr').checked = s.pair_qr !== false; $('#sSign').checked = s.signup_open !== false; }
+  render();
+}
+function render() {
+  const c = k => rows.filter(r => r.status === k).length;
+  const online = rows.reduce((a, r) => a + Number(r.online || 0), 0), screens = rows.reduce((a, r) => a + Number(r.screens || 0), 0);
+  $('#stats').innerHTML = [[rows.length, 'كل الحسابات'], [c('pending'), 'بانتظار الموافقة', c('pending') ? 'warn' : ''], [c('active'), 'مفعّلة'], [c('suspended'), 'موقوفة'], [online + ' / ' + screens, 'شاشات متصلة الآن']]
+    .map(([n, t, k]) => `<div class="stat ${k || ''}"><b>${esc(n)}</b><span>${t}</span></div>`).join('');
+  const term = $('#q').value.trim().toLowerCase();
+  const list = rows.filter(r => (filter === 'all' || r.status === filter) && (!term || (r.email + ' ' + (r.name || '') + ' ' + (r.wanted_name || '')).toLowerCase().includes(term)));
+  $('#list').innerHTML = list.length ? list.map(r => {
+    const self = r.user_id === me.id, st = r.status;
+    return `<li class="acc ${st}"><div class="ah"><b>${esc(r.name || r.wanted_name || 'بدون اسم')}</b><span class="badge ${st}">${ST[st]}</span>${r.admin ? '<span class="badge adm">مدير</span>' : ''}</div>
+      <div class="meta"><span>${esc(r.email)}</span><span>سجّل في ${esc(day(r.created_at))}</span><span>آخر دخول: ${esc(ago(r.last_sign_in_at))}</span><span>${Number(r.screens || 0)} شاشة · ${Number(r.online || 0)} متصلة</span><span>${Number(r.items || 0)} صنف</span></div>
+      <div class="btns">${st !== 'active' ? `<button type="button" class="ok-b" data-a="active" data-u="${esc(r.user_id)}">${st === 'pending' ? 'موافقة' : 'إعادة التفعيل'}</button>` : ''}${st === 'active' && !self ? `<button type="button" data-a="suspended" data-u="${esc(r.user_id)}">إيقاف الحساب</button>` : ''}${!self ? `<button type="button" class="del" data-a="delete" data-u="${esc(r.user_id)}">حذف الحساب نهائياً</button>` : ''}</div></li>`;
+  }).join('') : '<li class="empty">لا توجد حسابات هنا.</li>';
+}
+$('#flt').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f; document.querySelectorAll('#flt [data-f]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); render(); });
+$('#q').addEventListener('input', render);
+$('#list').addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, u = b.dataset.u;
+  try {
+    if (a === 'delete') { if (!armed(b)) return; await q(sb.rpc('admin_delete_user', { p_user: u })); toast('حُذف الحساب وكل بياناته'); }
+    else { await q(sb.rpc('admin_set_status', { p_user: u, p_status: a })); toast(a === 'active' ? 'تم تفعيل الحساب' : 'أُوقف الحساب، وتوقفت شاشاته'); }
+    await load();
+  } catch (err) { toast('حدث خطأ: ' + (err.message || err)); }
+});
+$('#fSet').addEventListener('submit', async e => { e.preventDefault();
+  try { await q(sb.rpc('admin_settings', { p_pair_qr: $('#sQr').checked, p_signup_open: $('#sSign').checked })); toast('حُفظت الإعدادات'); } catch (err) { toast('حدث خطأ: ' + (err.message || err)); } });
+
+(async () => {
+  const { data } = await sb.auth.getSession();
+  me = data.session ? data.session.user : null;
+  if (!me) return show('noauth');
+  let ok = false; try { ok = await q(sb.rpc('is_admin')); } catch (e) {}
+  if (!ok) { $('#naMsg').textContent = 'هذا الحساب (' + me.email + ') ليس حساب مدير.'; return show('noauth'); }
+  $('#who').textContent = me.email; show('app');
+  try { await load(); } catch (e) { toast('تعذّر تحميل الحسابات'); }
+  setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 30000);
+})();
+}
+</script>
+</body>
+</html>

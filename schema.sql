@@ -107,6 +107,9 @@ create table if not exists public.pairings (
 alter table public.restaurants add column if not exists alert_text text not null default '';
 alter table public.restaurants add column if not exists alert_until timestamptz;
 alter table public.offers  add column if not exists days int[] not null default '{}';
+alter table public.restaurants add column if not exists status text not null default 'pending';
+alter table public.restaurants drop constraint if exists restaurants_status_check;
+alter table public.restaurants add constraint restaurants_status_check check (status in ('pending','active','suspended'));
 alter table public.restaurants add column if not exists ticker_cfg jsonb not null default '{}';
 alter table public.screens add column if not exists show_ticker boolean not null default true;
 alter table public.pages   add column if not exists file_url text not null default '';
@@ -259,7 +262,7 @@ language sql stable security definer set search_path = public as $$
   select json_build_object(
     'now', now(),
     'restaurant', (select json_build_object('name', r.name, 'currency', r.currency, 'theme', r.theme, 'ticker', r.ticker,
-                    'qr_url', r.qr_url, 'logo_url', r.logo_url, 'ready_nums', r.ready_nums, 'rev', r.rev,
+                    'qr_url', r.qr_url, 'logo_url', r.logo_url, 'ready_nums', r.ready_nums, 'rev', r.rev, 'status', r.status,
                     'alert_text', r.alert_text, 'alert_until', r.alert_until, 'ticker_cfg', r.ticker_cfg)
                    from public.restaurants r where r.id = s.restaurant_id),
     'screen', json_build_object('id', s.id, 'name', s.name, 'layout', s.layout, 'category_ids', s.category_ids,
@@ -305,3 +308,141 @@ create policy media_update on storage.objects for update to authenticated
   using (bucket_id = 'media' and (storage.foldername(name))[1] = public.my_restaurant()::text);
 create policy media_delete on storage.objects for delete to authenticated
   using (bucket_id = 'media' and (storage.foldername(name))[1] = public.my_restaurant()::text);
+
+-- =====================================================================
+-- لوحة المدير: الموافقة على الحسابات، الإيقاف، الإعدادات العامة
+-- =====================================================================
+
+create table if not exists public.admins (user_id uuid primary key references auth.users(id) on delete cascade);
+alter table public.admins enable row level security;
+revoke all on public.admins from anon, authenticated;
+
+create table if not exists public.app_settings (
+  id          int primary key default 1 check (id = 1),
+  pair_qr     boolean not null default true,    -- إظهار QR في شاشة الربط على التلفاز
+  signup_open boolean not null default true     -- قبول تسجيلات جديدة (تبقى بانتظار الموافقة)
+);
+insert into public.app_settings(id) values (1) on conflict (id) do nothing;
+alter table public.app_settings enable row level security;
+revoke all on public.app_settings from anon, authenticated;
+
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from public.admins where user_id = auth.uid())
+$$;
+
+-- المطعم لا يعمل إلا إذا وافق المدير
+create or replace function public.my_restaurant() returns uuid
+language sql stable security definer set search_path = public as $$
+  select id from public.restaurants where owner = auth.uid() and status = 'active' limit 1
+$$;
+
+-- صاحب المطعم لا يستطيع تغيير حالته بنفسه
+create or replace function public.guard_status() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not public.is_admin() then
+    if tg_op = 'INSERT' then new.status := 'pending';
+    else new.status := old.status; end if;
+  end if;
+  if tg_op = 'INSERT' and auth.uid() is not null and not public.is_admin()
+     and not (select signup_open from public.app_settings where id = 1) then
+    raise exception 'signup_closed';
+  end if;
+  return new;
+end $$;
+drop trigger if exists guard_status on public.restaurants;
+create trigger guard_status before insert or update on public.restaurants for each row execute function public.guard_status();
+
+-- إعدادات عامة يقرؤها الجميع (صفحة الدخول والتلفاز)
+create or replace function public.public_settings() returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object('pair_qr', pair_qr, 'signup_open', signup_open) from public.app_settings where id = 1
+$$;
+
+-- شاشة الربط تعرف هل تُظهر QR
+create or replace function public.pair_create() returns json
+language plpgsql security definer set search_path = public as $$
+declare c text; s uuid := gen_random_uuid(); n int := 0;
+begin
+  delete from public.pairings where created_at < now() - interval '1 hour';
+  loop
+    c := (100000 + floor(random() * 900000))::int::text;
+    begin
+      insert into public.pairings(code, device_secret) values (c, s);
+      exit;
+    exception when unique_violation then
+      n := n + 1; if n > 20 then raise exception 'no_code'; end if;
+    end;
+  end loop;
+  return json_build_object('code', c, 'secret', s, 'show_qr', (select pair_qr from public.app_settings where id = 1));
+end $$;
+
+-- التلفاز: المطعم الموقوف لا يُعرض
+create or replace function public.tv_status(p_token uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select r.status from public.screens s join public.restaurants r on r.id = s.restaurant_id where s.token = p_token
+$$;
+
+-- ---------- دوال المدير ----------
+create or replace function public.admin_list() returns json
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not_admin'; end if;
+  return coalesce((select json_agg(x order by x.created_at desc) from (
+    select u.id as user_id, u.email, u.created_at, u.last_sign_in_at,
+           coalesce(u.raw_user_meta_data->>'restaurant_name', '') as wanted_name,
+           r.id as restaurant_id, r.name, coalesce(r.status, 'pending') as status,
+           (select count(*) from public.screens s where s.restaurant_id = r.id) as screens,
+           (select count(*) from public.screens s where s.restaurant_id = r.id and s.last_seen > now() - interval '3 minutes') as online,
+           (select count(*) from public.items i where i.restaurant_id = r.id) as items,
+           exists(select 1 from public.admins a where a.user_id = u.id) as admin
+      from auth.users u left join public.restaurants r on r.owner = u.id) x), '[]'::json);
+end $$;
+
+create or replace function public.admin_set_status(p_user uuid, p_status text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not_admin'; end if;
+  if p_status not in ('pending','active','suspended') then raise exception 'bad_status'; end if;
+  if not exists(select 1 from public.restaurants where owner = p_user) then
+    insert into public.restaurants(owner, name, status)
+      select p_user, coalesce(nullif(raw_user_meta_data->>'restaurant_name', ''), 'مطعمي'), p_status from auth.users where id = p_user;
+  else
+    update public.restaurants set status = p_status where owner = p_user;
+  end if;
+end $$;
+
+create or replace function public.admin_delete_user(p_user uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not_admin'; end if;
+  if p_user = auth.uid() then raise exception 'self'; end if;
+  delete from auth.users where id = p_user;   -- يحذف المطعم وشاشاته وبياناته معه
+end $$;
+
+create or replace function public.admin_settings(p_pair_qr boolean, p_signup_open boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not_admin'; end if;
+  update public.app_settings set pair_qr = p_pair_qr, signup_open = p_signup_open where id = 1;
+end $$;
+
+revoke all on function public.admin_list() from public;
+revoke all on function public.admin_set_status(uuid, text) from public;
+revoke all on function public.admin_delete_user(uuid) from public;
+revoke all on function public.admin_settings(boolean, boolean) from public;
+revoke all on function public.tv_status(uuid) from public;
+grant execute on function public.admin_list() to authenticated;
+grant execute on function public.admin_set_status(uuid, text) to authenticated;
+grant execute on function public.admin_delete_user(uuid) to authenticated;
+grant execute on function public.admin_settings(boolean, boolean) to authenticated;
+grant execute on function public.is_admin() to authenticated;
+grant execute on function public.public_settings() to anon, authenticated;
+grant execute on function public.tv_status(uuid) to anon, authenticated;
+grant execute on function public.pair_create() to anon, authenticated;
+
+-- ---------- أول مدير ----------
+-- بعد أن تنشئ حسابك في التطبيق، ضع بريدك هنا وشغّل السطرين:
+-- insert into public.admins(user_id) select id from auth.users where email = 'YOUR@EMAIL.COM' on conflict do nothing;
+-- update public.restaurants set status = 'active' where owner in (select user_id from public.admins);
