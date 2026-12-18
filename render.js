@@ -18,6 +18,7 @@
   }
   const offerLive = o => o.active !== false && inDate(o.d_from, o.d_to) && inTime(o.t_from, o.t_to) && inDays(o.days);
   const ORIENT = [['landscape','أفقي (عادي)'],['portrait','عمودي: التلفاز مضبوط عمودياً من إعداداته'],['rot90','عمودي: دوّر الصورة يميناً'],['rot270','عمودي: دوّر الصورة يساراً']];
+  const HTML_CACHE = {};
   const KINDS = [['split','المينيو + العروض'],['menu','المينيو كامل'],['offers','العروض فقط'],['ready','الطلبات الجاهزة'],['html','صفحة HTML']];
 
   /* opt.skew: فرق ساعة الخادم بالميلي ثانية */
@@ -80,14 +81,26 @@
       const st = step(), kind = st.kind || 'split';
       if (kind === 'html') {
         const pgx = (D.pages || []).find(p => p.id === st.page_id);
-        const key = pgx ? pgx.id + ':' + (pgx.updated_at || '') + ':' + pgx.html.length : 'none';
-        if (key === frameKey && root.querySelector('iframe')) return overlay();
+        const key = pgx ? pgx.id + ':' + (pgx.updated_at || '') + ':' + (pgx.file_url || pgx.html.length) : 'none';
+        if (key === frameKey && root.querySelector('iframe, .tvmsg.loading')) return overlay();
         frameKey = key;
         if (!pgx) { root.innerHTML = '<div class="tvmsg">اختر صفحة HTML لهذه الشاشة من لوحة التحكم</div>'; return overlay(); }
-        root.innerHTML = '';
-        const f = document.createElement('iframe');
-        f.className = 'htmlpage'; f.setAttribute('sandbox', 'allow-scripts'); f.setAttribute('referrerpolicy', 'no-referrer'); f.title = pgx.name || 'صفحة';
-        f.srcdoc = pgx.html; root.append(f);
+        const show = html => {
+          if (frameKey !== key) return;
+          root.innerHTML = '';
+          const f = document.createElement('iframe');
+          f.className = 'htmlpage'; f.setAttribute('sandbox', 'allow-scripts'); f.setAttribute('referrerpolicy', 'no-referrer'); f.title = pgx.name || 'صفحة';
+          f.srcdoc = html; root.append(f); overlay();
+        };
+        if (pgx.file_url && !pgx.html) {
+          if (HTML_CACHE[pgx.file_url]) show(HTML_CACHE[pgx.file_url]);
+          else {
+            root.innerHTML = '<div class="tvmsg loading">جارٍ تحميل الصفحة…</div>';
+            fetch(pgx.file_url).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+              .then(t => { HTML_CACHE[pgx.file_url] = t; show(t); })
+              .catch(() => { if (frameKey === key) { frameKey = ''; root.innerHTML = '<div class="tvmsg">تعذّر تحميل الصفحة، سنحاول مرة أخرى…</div>'; } });
+          }
+        } else show(pgx.html);
         return overlay();
       }
       frameKey = '';

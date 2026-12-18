@@ -163,7 +163,7 @@
 <section class="tab" id="t-html">
   <form class="box" id="fPage">
     <h3 id="pgTitle">صفحة HTML جديدة</h3>
-    <p class="note" style="margin:0 0 12px">ارفع مينيو أو إعلاناً مصمماً كملف HTML، فيُعرض على التلفاز بملء الشاشة. صمّم الصفحة بمقاس <b>1920×1080</b> (أو 1080×1920 للشاشة العمودية). الصور والخطوط يجب أن تكون داخل الملف نفسه أو على روابط تبدأ بـ https://. الصفحة تعمل في إطار معزول لا يصل إلى بيانات المطعم.</p>
+    <p class="note" style="margin:0 0 12px">ارفع مينيو أو إعلاناً مصمماً كملف HTML (حتى 45 ميغا)، فيُعرض على التلفاز بملء الشاشة. صمّم الصفحة بمقاس <b>1920×1080</b> (أو 1080×1920 للشاشة العمودية). الصور والخطوط يجب أن تكون داخل الملف نفسه أو على روابط تبدأ بـ https://. الصفحة تعمل في إطار معزول لا يصل إلى بيانات المطعم.</p>
     <div class="grid">
       <label class="f"><span>اسم الصفحة</span><input id="pgName" required placeholder="مينيو رمضان"></label>
       <label class="f"><span>ملف HTML</span><input id="pgFile" type="file" accept=".html,.htm,text/html"></label>
@@ -253,7 +253,7 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('s
 function errMsg(e) {
   const m = (e && (e.message || e.error_description)) || '';
   if (/invalid_code/.test(m)) return 'الرمز غير صحيح أو انتهت صلاحيته. اكتب الرمز الظاهر على التلفاز الآن.';
-  if (/Invalid login credentials/i.test(m)) return 'البريد أو كلمة المرور غير صحيحة.';
+  if (/Invalid login credentials/i.test(m)) return 'البريد أو كلمة المرور غير صحيحة. ليس لديك حساب بعد؟ اضغط «حساب جديد».';
   if (/Email not confirmed/i.test(m)) return 'أكّد بريدك الإلكتروني أولاً من الرسالة التي وصلتك.';
   if (/already registered/i.test(m)) return 'هذا البريد مسجّل من قبل. سجّل الدخول.';
   if (/Failed to fetch|NetworkError/i.test(m)) return 'لا يوجد اتصال بالإنترنت.';
@@ -419,7 +419,7 @@ function rPages() {
   if (!st.pages.length) { el.innerHTML = '<li class="empty">لا توجد صفحات بعد. ارفع ملف HTML أو اضغط «أضف صفحة مثال».</li>'; return; }
   el.innerHTML = st.pages.map(p => {
     const used = st.screens.filter(s => s.page_id === p.id || (s.playlist || []).some(x => x.page_id === p.id)).map(s => s.name);
-    return `<li class="scr"><div class="sh"><b>${esc(p.name)}</b><span class="st">${Math.ceil(p.html.length / 1024)} KB</span></div><p class="note" style="margin:0">${used.length ? 'معروضة على: ' + esc(used.join('، ')) : 'غير معروضة على أي شاشة بعد'}</p><div class="btns"><button type="button" data-act="pgprev" data-id="${esc(p.id)}">معاينة</button><button type="button" data-act="pged" data-id="${esc(p.id)}">تعديل</button><button type="button" data-act="pgdl" data-id="${esc(p.id)}">تحميل الملف</button><button type="button" class="del" data-act="del" data-t="pages" data-id="${esc(p.id)}">حذف</button></div></li>`;
+    return `<li class="scr"><div class="sh"><b>${esc(p.name)}</b><span class="st">${(p.size_bytes || p.html.length) > 1e6 ? ((p.size_bytes || p.html.length) / 1e6).toFixed(1) + ' MB' : Math.ceil((p.size_bytes || p.html.length) / 1024) + ' KB'}</span></div><p class="note" style="margin:0">${used.length ? 'معروضة على: ' + esc(used.join('، ')) : 'غير معروضة على أي شاشة بعد'}</p><div class="btns"><button type="button" data-act="pgprev" data-id="${esc(p.id)}">معاينة</button><button type="button" data-act="pged" data-id="${esc(p.id)}">تعديل</button><button type="button" data-act="pgdl" data-id="${esc(p.id)}">تحميل الملف</button><button type="button" class="del" data-act="del" data-t="pages" data-id="${esc(p.id)}">حذف</button></div></li>`;
   }).join('');
 }
 function rAlert() {
@@ -461,8 +461,8 @@ document.addEventListener('click', async e => {
   if (a === 'logout') { await sb.auth.signOut(); return; }
   if (a === 'pgsample') return act(() => ins('pages', { name: 'مثال: طبق اليوم', html: SAMPLE_HTML, ord: st.pages.length }), 'أُضيفت صفحة المثال. اختر «معاينة» لتراها.');
   if (a === 'pgprev') { pvPage = id; rPv(); $('#pvStage').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-  if (a === 'pged') { const p = st.pages.find(x => x.id === id); if (!p) return; editPage = id; $('#pgName').value = p.name; $('#pgCode').value = p.html; $('#pgTitle').textContent = 'تعديل: ' + p.name; $('#pgCancel').hidden = false; $('#fPage').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-  if (a === 'pgdl') { const p = st.pages.find(x => x.id === id); if (!p) return; const u = URL.createObjectURL(new Blob([p.html], { type: 'text/html' })); const l = document.createElement('a'); l.href = u; l.download = (p.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'page') + '.html'; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); return; }
+  if (a === 'pged') { const p = st.pages.find(x => x.id === id); if (!p) return; editPage = id; $('#pgName').value = p.name; $('#pgCode').value = p.file_url ? '' : p.html; if (p.file_url) toast('صفحة كبيرة: اختر ملفاً جديداً لاستبدالها، أو غيّر الاسم فقط.'); $('#pgTitle').textContent = 'تعديل: ' + p.name; $('#pgCancel').hidden = false; $('#fPage').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (a === 'pgdl') { const p = st.pages.find(x => x.id === id); if (!p) return; if (p.file_url) { window.open(p.file_url, '_blank'); return; } const u = URL.createObjectURL(new Blob([p.html], { type: 'text/html' })); const l = document.createElement('a'); l.href = u; l.download = (p.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'page') + '.html'; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); return; }
   if (a === 'pladd') { const s = st.screens.find(x => x.id === id); if (!s) return; const pl = [...(s.playlist || [])]; if (!pl.length) pl.push({ kind: s.layout || 'split', page_id: s.page_id || null, seconds: 30 }); pl.push({ kind: st.pages.length ? 'html' : 'offers', page_id: st.pages[0] ? st.pages[0].id : null, seconds: 20 }); return act(() => upd('screens', id, { playlist: pl })); }
   if (a === 'pldel') { const s = st.screens.find(x => x.id === id); if (!s) return; const pl = (s.playlist || []).filter((_, i) => i !== Number(b.dataset.i)); return act(() => upd('screens', id, { playlist: pl.length > 1 ? pl : [] }), pl.length > 1 ? null : 'أُوقف التناوب'); }
   if (a === 'plclear') return act(() => upd('screens', id, { playlist: [] }), 'أُوقف التناوب');
@@ -519,11 +519,23 @@ $('#pgCancel').onclick = resetPage;
 $('#pgFile').addEventListener('change', e => { const f = e.target.files[0]; if (f && !$('#pgName').value) $('#pgName').value = f.name.replace(/\.html?$/i, ''); });
 $('#fPage').addEventListener('submit', async e => { e.preventDefault();
   let html = $('#pgCode').value; const f = $('#pgFile').files[0];
-  if (f) { if (f.size > 3e6) return toast('الملف أكبر من 3 ميغا. صغّر الصور داخله أو ضعها على روابط https.'); html = await f.text(); }
+  if (f) { if (f.size > 45e6) return toast('الملف أكبر من 45 ميغا. صغّر الصور داخله.'); html = await f.text(); }
+  if (!html.trim() && editPage && (st.pages.find(x => x.id === editPage) || {}).file_url) { if (await act(() => upd('pages', editPage, { name: $('#pgName').value.trim() || 'صفحة' }), 'حُفظ الاسم')) resetPage(); return; }
   if (!html.trim()) return toast('اختر ملف HTML أو الصق الكود');
-  if (html.length > 3e6) return toast('الصفحة أكبر من 3 ميغا.');
   if (!/<[a-z!]/i.test(html)) return toast('هذا لا يبدو كود HTML');
-  const d = { name: $('#pgName').value.trim() || 'صفحة', html, updated_at: new Date().toISOString() };
+  const size = new Blob([html]).size;
+  if (size > 45e6) return toast('الصفحة أكبر من 45 ميغا. صغّر الصور داخلها.');
+  const d = { name: $('#pgName').value.trim() || 'صفحة', updated_at: new Date().toISOString(), size_bytes: size };
+  const btn = $('#pgBtn'); btn.disabled = true;
+  try {
+    if (size > 300e3) {   /* صفحة كبيرة: تُحفظ كملف في التخزين، والتلفاز يحمّلها مرة واحدة */
+      btn.textContent = 'جارٍ رفع الصفحة (' + Math.ceil(size / 1e6) + ' ميغا)…';
+      const path = R.id + '/pages/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.html';
+      await q(sb.storage.from('media').upload(path, new Blob([html], { type: 'text/html' }), { contentType: 'text/html', upsert: false }));
+      d.file_url = sb.storage.from('media').getPublicUrl(path).data.publicUrl; d.html = '';
+    } else { d.html = html; d.file_url = ''; }
+  } catch (err) { btn.disabled = false; btn.textContent = 'احفظ الصفحة'; return toast(errMsg(err)); }
+  btn.disabled = false; btn.textContent = 'احفظ الصفحة';
   const ok = editPage ? await act(() => upd('pages', editPage, d), 'حُفظت الصفحة، وتتحدث على الشاشات خلال ثوانٍ') : await act(() => ins('pages', { ...d, ord: st.pages.length }), 'أُضيفت الصفحة. اخترها لشاشة من تبويب «الشاشات».');
   if (ok) resetPage();
 });
