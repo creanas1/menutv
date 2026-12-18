@@ -17,6 +17,7 @@ create table if not exists public.restaurants (
   qr_url      text not null default '',
   logo_url    text not null default '',
   ready_nums  text[] not null default '{}',
+  ticker_cfg  jsonb not null default '{}',   -- شريط الرسائل: الرسائل والشكل والسرعة والألوان
   alert_text  text not null default '',
   alert_until timestamptz,
   rev         bigint not null default 1,
@@ -70,6 +71,8 @@ create table if not exists public.pages (
   restaurant_id uuid not null references public.restaurants(id) on delete cascade,
   name          text not null default 'صفحة',
   html          text not null default '' check (length(html) <= 3000000),
+  file_url      text not null default '',     -- الصفحات الكبيرة تُحفظ كملف في التخزين
+  size_bytes    int  not null default 0,
   ord           int  not null default 0,
   updated_at    timestamptz not null default now(),
   created_at    timestamptz not null default now()
@@ -85,6 +88,7 @@ create table if not exists public.screens (
   orientation   text not null default 'landscape',
   open_from     text,
   open_to       text,
+  show_ticker   boolean not null default true,
   category_ids  uuid[] not null default '{}',
   token         uuid not null unique default gen_random_uuid(),  -- مفتاح التلفاز السري
   last_seen     timestamptz,
@@ -103,6 +107,10 @@ create table if not exists public.pairings (
 alter table public.restaurants add column if not exists alert_text text not null default '';
 alter table public.restaurants add column if not exists alert_until timestamptz;
 alter table public.offers  add column if not exists days int[] not null default '{}';
+alter table public.restaurants add column if not exists ticker_cfg jsonb not null default '{}';
+alter table public.screens add column if not exists show_ticker boolean not null default true;
+alter table public.pages   add column if not exists file_url text not null default '';
+alter table public.pages   add column if not exists size_bytes int not null default 0;
 alter table public.screens add column if not exists page_id uuid references public.pages(id) on delete set null;
 alter table public.screens add column if not exists playlist jsonb not null default '[]';
 alter table public.screens add column if not exists orientation text not null default 'landscape';
@@ -252,12 +260,12 @@ language sql stable security definer set search_path = public as $$
     'now', now(),
     'restaurant', (select json_build_object('name', r.name, 'currency', r.currency, 'theme', r.theme, 'ticker', r.ticker,
                     'qr_url', r.qr_url, 'logo_url', r.logo_url, 'ready_nums', r.ready_nums, 'rev', r.rev,
-                    'alert_text', r.alert_text, 'alert_until', r.alert_until)
+                    'alert_text', r.alert_text, 'alert_until', r.alert_until, 'ticker_cfg', r.ticker_cfg)
                    from public.restaurants r where r.id = s.restaurant_id),
     'screen', json_build_object('id', s.id, 'name', s.name, 'layout', s.layout, 'category_ids', s.category_ids,
                     'page_id', s.page_id, 'playlist', s.playlist, 'orientation', s.orientation,
-                    'open_from', s.open_from, 'open_to', s.open_to),
-    'pages', coalesce((select json_agg(json_build_object('id', p.id, 'name', p.name, 'html', p.html, 'updated_at', p.updated_at))
+                    'open_from', s.open_from, 'open_to', s.open_to, 'show_ticker', s.show_ticker),
+    'pages', coalesce((select json_agg(json_build_object('id', p.id, 'name', p.name, 'html', p.html, 'file_url', p.file_url, 'updated_at', p.updated_at))
         from public.pages p where p.restaurant_id = s.restaurant_id
          and (p.id = s.page_id or p.id::text in (select x->>'page_id' from jsonb_array_elements(s.playlist) x))), '[]'::json),
     'categories', coalesce((select json_agg(c order by c.ord) from

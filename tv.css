@@ -75,7 +75,7 @@
 .closed{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;text-align:center}
 .closed h1{font-size:96px}.closed p{font-size:46px;color:var(--tm);margin:0}
 /* تنبيه عاجل */
-.alertov{position:absolute;left:0;right:0;top:0;z-index:20;background:#b8321c;color:#fff;display:flex;align-items:center;gap:36px;padding:34px 64px;font-family:'Readex Pro',sans-serif;box-shadow:0 16px 40px rgb(0 0 0 / .35);animation:drop .6s ease-out}
+.alertov{position:absolute;left:0;right:0;top:0;z-index:30;background:#b8321c;color:#fff;display:flex;align-items:center;gap:36px;padding:34px 64px;font-family:'Readex Pro',sans-serif;box-shadow:0 16px 40px rgb(0 0 0 / .35);animation:drop .6s ease-out}
 .alertov b{font-size:40px;background:#fff;color:#b8321c;border-radius:99px;padding:6px 30px;flex:none}
 .alertov p{margin:0;font-size:56px;font-weight:700;line-height:1.2}
 @keyframes drop{from{transform:translateY(-100%)}}
@@ -94,3 +94,16 @@
 .portrait .alertov{flex-direction:column;align-items:flex-start;gap:18px;padding:34px 48px}
 .portrait .tick span{animation-name:mqp}
 @keyframes mqp{from{transform:translateX(-1100px)}to{transform:translateX(100%)}}
+/* هيكل المحتوى */
+.tvbody{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
+.tvbody>.tvmsg{flex:1}
+/* شريط الرسائل */
+.tbar{flex:none;display:flex;align-items:center;gap:0;background:var(--tc);color:var(--ti);overflow:hidden;position:relative;z-index:5;font-family:'IBM Plex Sans Arabic',sans-serif;font-weight:600}
+.tbar.pos-top{order:-1}
+.tbar.sz-s{height:64px;font-size:26px}.tbar.sz-m{height:88px;font-size:36px}.tbar.sz-l{height:120px;font-size:50px}
+.tlabel{flex:none;align-self:stretch;display:flex;align-items:center;padding:0 36px;background:var(--ta);color:var(--tb);font-family:'Readex Pro',sans-serif;font-weight:700}
+.tview{flex:1;min-width:0;position:relative;align-self:stretch;overflow:hidden}
+.ttrack{position:absolute;top:50%;right:0;translate:0 -50%;white-space:nowrap;padding:0 24px}
+.ttrack i{font-style:normal;opacity:.6;margin:0 18px}
+.md-fade .ttrack,.md-static .ttrack{left:0;right:0;text-align:center;overflow:hidden;text-overflow:ellipsis;transition:opacity .45s}
+.md-fade .ttrack.fo{opacity:0}

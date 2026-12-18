@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>لوحة تحكم الشاشات</title>
-<meta name="theme-color" content="#b8321c">
+<meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
@@ -84,6 +84,7 @@
   <button role="tab" data-t="scr" aria-selected="false">الشاشات</button>
   <button role="tab" data-t="html" aria-selected="false">صفحات HTML</button>
   <button role="tab" data-t="rdy" aria-selected="false">الطلبات والتنبيهات</button>
+  <button role="tab" data-t="tick" aria-selected="false">شريط الرسائل</button>
   <button role="tab" data-t="cfg" aria-selected="false">الإعدادات</button>
 </nav>
 
@@ -163,7 +164,7 @@
 <section class="tab" id="t-html">
   <form class="box" id="fPage">
     <h3 id="pgTitle">صفحة HTML جديدة</h3>
-    <p class="note" style="margin:0 0 12px">ارفع مينيو أو إعلاناً مصمماً كملف HTML (حتى 45 ميغا)، فيُعرض على التلفاز بملء الشاشة. صمّم الصفحة بمقاس <b>1920×1080</b> (أو 1080×1920 للشاشة العمودية). الصور والخطوط يجب أن تكون داخل الملف نفسه أو على روابط تبدأ بـ https://. الصفحة تعمل في إطار معزول لا يصل إلى بيانات المطعم.</p>
+    <p class="note" style="margin:0 0 12px">ارفع مينيو أو إعلاناً مصمماً كملف HTML، فيُعرض على التلفاز بملء الشاشة، ويشتغل صوته تلقائياً عند ظهوره. الصور والأصوات المضمّنة داخل الملف تُضغط وتُرفع وحدها، فيمكن رفع ملفات كبيرة جداً. صمّم الصفحة بمقاس <b>1920×1080</b> (أو 1080×1920 للشاشة العمودية). الصور والخطوط يجب أن تكون داخل الملف نفسه أو على روابط تبدأ بـ https://. الصفحة تعمل في إطار معزول لا يصل إلى بيانات المطعم.</p>
     <div class="grid">
       <label class="f"><span>اسم الصفحة</span><input id="pgName" required placeholder="مينيو رمضان"></label>
       <label class="f"><span>ملف HTML</span><input id="pgFile" type="file" accept=".html,.htm,text/html"></label>
@@ -194,6 +195,30 @@
   </form>
 </section>
 
+<section class="tab" id="t-tick">
+  <form class="box" id="fTick">
+    <h3>شريط الرسائل للزبائن</h3>
+    <p class="note" style="margin:0 0 12px">شريط مثل شريط الأخبار يظهر على الشاشات: عروض، مواعيد، «التوصيل متوفر»، «الواي فاي: …». المعاينة في الأعلى تتغير وأنت تعدّل، والتلفاز يتغير بعد الحفظ.</p>
+    <label class="ck"><input type="checkbox" id="tkOn"> إظهار الشريط على الشاشات</label>
+    <label class="f" style="margin-top:8px"><span>الرسائل (رسالة في كل سطر)</span><textarea id="tkMsgs" rows="4" placeholder="التوصيل متوفر في كل أحياء المدينة&#10;عرض الجمعة: كسكس بـ50 درهم&#10;الواي فاي: Restaurant2026"></textarea></label>
+    <div class="grid" style="margin-top:12px">
+      <label class="f"><span>كلمة في بداية الشريط (اختياري)</span><input id="tkLabel" maxlength="20" placeholder="جديد"></label>
+      <label class="f"><span>طريقة الظهور</span><select id="tkMode"><option value="scroll">متحرك مثل شريط الأخبار</option><option value="fade">رسالة بعد رسالة (تلاشي)</option><option value="static">ثابت</option></select></label>
+      <label class="f"><span>اتجاه الحركة</span><select id="tkDir"><option value="rtl">من اليسار إلى اليمين (عربي)</option><option value="ltr">من اليمين إلى اليسار (فرنسي/إنجليزي)</option></select></label>
+      <label class="f"><span>السرعة</span><select id="tkSpeed"><option value="slow">بطيء</option><option value="normal">عادي</option><option value="fast">سريع</option></select></label>
+      <label class="f"><span>المكان</span><select id="tkPos"><option value="bottom">أسفل الشاشة</option><option value="top">أعلى الشاشة</option></select></label>
+      <label class="f"><span>الحجم</span><select id="tkSize"><option value="s">صغير</option><option value="m">متوسط</option><option value="l">كبير</option></select></label>
+      <label class="f"><span>الفاصل بين الرسائل</span><select id="tkSep"><option value="•">•</option><option value="◆">◆</option><option value="★">★</option><option value="|">|</option><option value="—">—</option></select></label>
+    </div>
+    <h3 style="margin-top:16px">الألوان</h3>
+    <div class="tkcolors"><label><input type="radio" name="tkc" id="tkc-theme" value="theme" data-bg="" data-fg=""><span class="sw" style="background:linear-gradient(90deg,#0f3d3e,#f4ad0d,#b3301b);color:#fff">نص</span>ألوان الشاشة</label><label><input type="radio" name="tkc" id="tkc-red" value="red" data-bg="#c8341f" data-fg="#ffffff"><span class="sw" style="background:#c8341f;color:#ffffff">نص</span>أحمر</label><label><input type="radio" name="tkc" id="tkc-dark" value="dark" data-bg="#111111" data-fg="#ffc629"><span class="sw" style="background:#111111;color:#ffc629">نص</span>أسود وأصفر</label><label><input type="radio" name="tkc" id="tkc-light" value="light" data-bg="#ffffff" data-fg="#1c1714"><span class="sw" style="background:#ffffff;color:#1c1714;border:1px solid #ddd">نص</span>أبيض</label><label><input type="radio" name="tkc" id="tkc-green" value="green" data-bg="#0f7a4a" data-fg="#ffffff"><span class="sw" style="background:#0f7a4a;color:#ffffff">نص</span>أخضر</label><label><input type="radio" name="tkc" id="tkc-gold" value="gold" data-bg="#f2a900" data-fg="#1c1714"><span class="sw" style="background:#f2a900;color:#1c1714">نص</span>ذهبي</label><label><input type="radio" name="tkc" id="tkc-blue" value="blue" data-bg="#14213d" data-fg="#ffffff"><span class="sw" style="background:#14213d;color:#ffffff">نص</span>أزرق ليلي</label><label><input type="radio" name="tkc" id="tkc-custom" value="custom" data-bg="" data-fg=""><span class="sw" style="background:repeating-linear-gradient(45deg,#eee 0 8px,#fff 8px 16px);color:#333">نص</span>ألوان من اختيارك</label></div>
+    <div class="tkcustom" id="tkCustom"><label>لون الخلفية <input type="color" id="tkBg" value="#c8341f"></label><label>لون النص <input type="color" id="tkFg" value="#ffffff"></label></div>
+    <label class="ck" style="margin-top:10px"><input type="checkbox" id="tkHtml"> إظهاره أيضاً فوق صفحات HTML</label>
+    <p class="note">يمكنك إخفاء الشريط في شاشة معيّنة من «الشاشات ← إعدادات متقدمة».</p>
+    <div class="acts"><button class="pri" type="submit">احفظ الشريط</button><button class="sec" type="button" id="tkReset">تراجع عن التعديلات</button></div>
+  </form>
+</section>
+
 <section class="tab" id="t-cfg">
   <form class="box" id="fCfg">
     <h3>هوية المطعم على الشاشة</h3>
@@ -208,7 +233,7 @@
       <label><input type="radio" name="th" id="thS" value="saffron"><span class="sw" style="background:#f4ad0d;color:#a3231a">زعفران</span>أصفر دافئ</label>
       <label><input type="radio" name="th" id="thT" value="tomato"><span class="sw" style="background:#b3301b;color:#ffd166">طماطم</span>أحمر قوي</label>
     </div>
-    <label class="f" style="margin-top:14px"><span>الشريط المتحرك أسفل الشاشة</span><input id="gTick" placeholder="التوصيل متوفر · اطلب عبر واتساب"></label>
+    <p class="note" style="margin-top:14px">الرسائل المتحركة للزبائن أصبحت في تبويب «شريط الرسائل».</p>
     <label class="f" style="margin-top:12px"><span>رابط رمز QR على الشاشة (اختياري، يبدأ بـ https://)</span><input id="gQr" type="url" placeholder="https://wa.me/212600000000"></label>
     <p class="note">ضع رابط المينيو أونلاين أو واتساب المطعم، فيمسحه الزبون من الشاشة ويطلب من هاتفه.</p>
     <div class="acts"><button class="pri" type="submit">احفظ الإعدادات</button></div>
@@ -348,8 +373,8 @@ async function upImg(file, max) {
 }
 
 /* ---------- المعاينة ---------- */
-const tvP = M.createTV($('#tvPrev'), { noRotate: true, onShape: v => $('#pvStage').classList.toggle('vert', v) }); M.fit($('#pvStage'), $('#tvPrev'));
-let pvPage = null;
+const tvP = M.createTV($('#tvPrev'), { noRotate: true, noSound: true, onShape: v => $('#pvStage').classList.toggle('vert', v) }); M.fit($('#pvStage'), $('#tvPrev'));
+let pvPage = null, tkDraft = null;
 function rPv() {
   const sel = $('#pvSel');
   if (!st.screens.find(s => s.id === pvId)) pvId = st.screens[0] ? st.screens[0].id : null;
@@ -357,7 +382,7 @@ function rPv() {
   sel.hidden = !st.screens.length;
   let s = st.screens.find(x => x.id === pvId) || (st.screens.length ? null : { id: 'demo', name: 'معاينة', layout: 'split', category_ids: [], playlist: [] });
   if (pvPage) s = { id: 'pg', name: 'معاينة', layout: 'html', page_id: pvPage, category_ids: [], playlist: [], orientation: (s && s.orientation) || 'landscape' };
-  tvP.set({ restaurant: R, screen: s, categories: st.cats, items: st.items, offers: st.offers, pages: st.pages }, false);
+  tvP.set({ restaurant: tkDraft ? { ...R, ticker_cfg: tkDraft } : R, screen: s, categories: st.cats, items: st.items, offers: st.offers, pages: st.pages }, false);
 }
 $('#pvSel').addEventListener('change', e => { pvId = e.target.value; pvPage = null; rPv(); });
 
@@ -406,6 +431,7 @@ function rScreens() {
         <label class="f"><span>إلى</span><input type="time" class="sot" data-id="${sid}" value="${esc(s.open_to || '')}"></label>
       </div>
       <p class="note">خارج ساعات العمل تعرض الشاشة «مغلق الآن» مع موعد الفتح.</p>
+      <label class="ck"><input type="checkbox" class="stk" data-id="${sid}"${s.show_ticker !== false ? ' checked' : ''}> إظهار شريط الرسائل على هذه الشاشة</label>
       <h4>التناوب</h4>
       <p class="note" style="margin-top:0">مثال: المينيو 40 ثانية، ثم صفحة HTML 20 ثانية، ثم العروض 30 ثانية… وتعيد. إذا تركته فارغاً تعرض الشاشة نوعاً واحداً.</p>
       <div class="plist" data-id="${sid}">${pl.map((x, i) => `<div class="prow2"><select class="plk" aria-label="العرض">${opts(LAYOUTS, x.kind)}</select>${x.kind === 'html' ? `<select class="plp" aria-label="الصفحة">${pageOpts(x.page_id)}</select>` : ''}<label class="sec2"><input type="number" class="pls" min="5" max="600" value="${Number(x.seconds) || 20}" aria-label="المدة بالثواني"> ث</label><button type="button" class="del" data-act="pldel" data-id="${sid}" data-i="${i}" aria-label="احذف الخطوة">×</button></div>`).join('')}</div>
@@ -427,13 +453,13 @@ function rAlert() {
   n.hidden = !on; if (on) n.textContent = 'معروضة الآن: «' + R.alert_text + '»' + (R.alert_until ? ' حتى ' + new Date(R.alert_until).toTimeString().slice(0, 5) : '');
 }
 function rReady() { const n = R.ready_nums || []; $('#rdList').innerHTML = n.length ? n.slice().reverse().map(x => `<button type="button" data-act="rddel" data-n="${esc(x)}">${esc(x)}<small>اضغط للإزالة</small></button>`).join('') : '<span class="empty">لا توجد أرقام الآن</span>'; }
-function fillCfg() { if (cfgDirty || busy('#fCfg')) return; $('#gName').value = R.name || ''; $('#gCur').value = R.currency || ''; $('#gTick').value = R.ticker || ''; $('#gQr').value = R.qr_url || ''; ({ night: $('#thN'), saffron: $('#thS'), tomato: $('#thT') }[R.theme] || $('#thN')).checked = true; }
+function fillCfg() { if (cfgDirty || busy('#fCfg')) return; $('#gName').value = R.name || ''; $('#gCur').value = R.currency || ''; $('#gQr').value = R.qr_url || ''; ({ night: $('#thN'), saffron: $('#thS'), tomato: $('#thT') }[R.theme] || $('#thN')).checked = true; }
 function rPanel() {
   if (!R) return;
   rHead(); rPv(); rCatsSel();
   if (busy('#menuList')) pend = true; else rMenu();
   if (busy('#scList')) pend = true; else rScreens();
-  rOffers(); rReady(); rPages(); rAlert(); fillCfg();
+  rOffers(); rReady(); rPages(); rAlert(); fillCfg(); fillTick();
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (pend && !busy('#menuList') && !busy('#scList')) { pend = false; rPanel(); } }, 60));
 $('#lLay').innerHTML = LAYOUTS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
@@ -474,6 +500,7 @@ document.addEventListener('change', e => {
   if (t.classList.contains('pin')) { const v = Number(t.value); if (t.value === '' || !isFinite(v)) return; act(() => upd('items', t.dataset.id, { price: v }), 'تم تحديث السعر على الشاشة'); }
   else if (t.classList.contains('sly')) act(() => upd('screens', t.dataset.id, { layout: t.value }));
   else if (t.classList.contains('spg')) act(() => upd('screens', t.dataset.id, { page_id: t.value || null }));
+  else if (t.classList.contains('stk')) act(() => upd('screens', t.dataset.id, { show_ticker: t.checked }));
   else if (t.classList.contains('sor')) act(() => upd('screens', t.dataset.id, { orientation: t.value }));
   else if (t.classList.contains('sof') || t.classList.contains('sot')) { const li = t.closest('.scr'); act(() => upd('screens', t.dataset.id, { open_from: li.querySelector('.sof').value || null, open_to: li.querySelector('.sot').value || null })); }
   else if (t.closest('.plist')) { const box = t.closest('.plist'), pl = [...box.querySelectorAll('.prow2')].map(r => { const k = r.querySelector('.plk').value, pp = r.querySelector('.plp'); return { kind: k, page_id: k === 'html' ? (pp ? pp.value || null : (st.pages[0] ? st.pages[0].id : null)) : null, seconds: Math.max(5, Number(r.querySelector('.pls').value) || 20) }; }); act(() => upd('screens', box.dataset.id, { playlist: pl })); }
@@ -514,19 +541,49 @@ $('#fLink').addEventListener('submit', async e => { e.preventDefault(); const co
   const ok = await act(() => q(sb.rpc('pair_claim', { p_code: code, p_name: $('#lName').value.trim(), p_layout: $('#lLay').value })), 'تم ربط الشاشة. ستظهر على التلفاز خلال ثوانٍ.');
   if (ok) { $('#fLink').reset(); $('#lLay').value = 'split'; }
 });
+/* ضغط الصور والأصوات المضمّنة داخل HTML: تُرفع كملفات مستقلة وتُستبدل بروابطها، فيصغر الملف كثيراً */
+async function slim(html, prog) {
+  const re = /data:((?:image|audio|video)\/[a-z0-9.+-]+);base64,([A-Za-z0-9+\/=\s]+)/gi;
+  const found = new Map(); let m;
+  while ((m = re.exec(html))) if (m[0].length > 20000 && !found.has(m[0])) found.set(m[0], { type: m[1].toLowerCase(), b64: m[2] });
+  let i = 0; const total = found.size;
+  for (const [uri, x] of found) {
+    i++; prog('جارٍ ضغط الوسائط ' + i + ' من ' + total + '…');
+    const bin = atob(x.b64.replace(/\s/g, '')), arr = new Uint8Array(bin.length);
+    for (let k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+    let blob = new Blob([arr], { type: x.type }), ext = (x.type.split('/')[1] || 'bin').replace('jpeg', 'jpg').replace(/\+.*/, '');
+    if (/^image\/(png|jpe?g|webp|bmp)$/.test(x.type)) {
+      try {
+        const bmp = await createImageBitmap(blob), k = Math.min(1, 1920 / Math.max(bmp.width, bmp.height));
+        const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+        c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        const out = await new Promise(r => c.toBlob(r, 'image/webp', .82));
+        if (out && out.size < blob.size) { blob = out; ext = 'webp'; }
+      } catch (e) {}
+    }
+    const path = R.id + '/assets/' + Date.now() + '-' + i + '.' + ext;
+    await q(sb.storage.from('media').upload(path, blob, { contentType: blob.type || x.type, upsert: false }));
+    html = html.split(uri).join(sb.storage.from('media').getPublicUrl(path).data.publicUrl);
+  }
+  return html;
+}
 function resetPage() { editPage = null; $('#fPage').reset(); $('#pgTitle').textContent = 'صفحة HTML جديدة'; $('#pgCancel').hidden = true; }
 $('#pgCancel').onclick = resetPage;
 $('#pgFile').addEventListener('change', e => { const f = e.target.files[0]; if (f && !$('#pgName').value) $('#pgName').value = f.name.replace(/\.html?$/i, ''); });
 $('#fPage').addEventListener('submit', async e => { e.preventDefault();
   let html = $('#pgCode').value; const f = $('#pgFile').files[0];
-  if (f) { if (f.size > 45e6) return toast('الملف أكبر من 45 ميغا. صغّر الصور داخله.'); html = await f.text(); }
+  if (f) { if (f.size > 400e6) return toast('الملف أكبر من 400 ميغا.'); html = await f.text(); }
   if (!html.trim() && editPage && (st.pages.find(x => x.id === editPage) || {}).file_url) { if (await act(() => upd('pages', editPage, { name: $('#pgName').value.trim() || 'صفحة' }), 'حُفظ الاسم')) resetPage(); return; }
   if (!html.trim()) return toast('اختر ملف HTML أو الصق الكود');
   if (!/<[a-z!]/i.test(html)) return toast('هذا لا يبدو كود HTML');
-  const size = new Blob([html]).size;
-  if (size > 45e6) return toast('الصفحة أكبر من 45 ميغا. صغّر الصور داخلها.');
-  const d = { name: $('#pgName').value.trim() || 'صفحة', updated_at: new Date().toISOString(), size_bytes: size };
   const btn = $('#pgBtn'); btn.disabled = true;
+  let size = new Blob([html]).size;
+  if (size > 300e3 && /data:(image|audio|video)\//.test(html)) {
+    try { html = await slim(html, t => btn.textContent = t); size = new Blob([html]).size; }
+    catch (err) { btn.disabled = false; btn.textContent = 'احفظ الصفحة'; return toast(errMsg(err)); }
+  }
+  if (size > 45e6) { btn.disabled = false; btn.textContent = 'احفظ الصفحة'; return toast('الصفحة ما زالت أكبر من 45 ميغا بعد ضغط الصور. صغّر الفيديو أو الصور داخلها.'); }
+  const d = { name: $('#pgName').value.trim() || 'صفحة', updated_at: new Date().toISOString(), size_bytes: size };
   try {
     if (size > 300e3) {   /* صفحة كبيرة: تُحفظ كملف في التخزين، والتلفاز يحمّلها مرة واحدة */
       btn.textContent = 'جارٍ رفع الصفحة (' + Math.ceil(size / 1e6) + ' ميغا)…';
@@ -548,12 +605,38 @@ $('#fCfg').addEventListener('input', () => cfgDirty = true);
 $('#fCfg').addEventListener('submit', async e => { e.preventDefault();
   try {
     const f = $('#gLogo').files[0];
-    const d = { name: $('#gName').value.trim(), currency: $('#gCur').value.trim() || 'درهم', ticker: $('#gTick').value.trim(), theme: (document.querySelector('input[name=th]:checked') || {}).value || 'night' };
+    const d = { name: $('#gName').value.trim(), currency: $('#gCur').value.trim() || 'درهم', theme: (document.querySelector('input[name=th]:checked') || {}).value || 'night' };
     const qr = $('#gQr').value.trim(); if (qr && !/^https:\/\//.test(qr)) return toast('رابط QR يجب أن يبدأ بـ https://'); d.qr_url = qr;
     if (f) d.logo_url = await upImg(f, 400);
     if (await act(() => updR(d), 'حُفظت الإعدادات')) { cfgDirty = false; $('#gLogo').value = ''; fillCfg(); }
   } catch (err) { toast(errMsg(err)); }
 });
+
+/* ---------- شريط الرسائل ---------- */
+const TKD = { enabled: true, messages: [], label: '', mode: 'scroll', dir: 'rtl', speed: 'normal', pos: 'bottom', size: 'm', bg: '', fg: '', over_html: true, sep: '•' };
+function curTick() { const c = Object.assign({}, TKD, R.ticker_cfg || {}); if (!(c.messages || []).length && R.ticker) c.messages = [R.ticker]; return c; }
+function readTick() {
+  const r = document.querySelector('input[name=tkc]:checked'), k = r ? r.value : 'theme';
+  return { enabled: $('#tkOn').checked, messages: $('#tkMsgs').value.split('\n').map(s => s.trim()).filter(Boolean), label: $('#tkLabel').value.trim(),
+    mode: $('#tkMode').value, dir: $('#tkDir').value, speed: $('#tkSpeed').value, pos: $('#tkPos').value, size: $('#tkSize').value, sep: $('#tkSep').value,
+    bg: k === 'custom' ? $('#tkBg').value : (r ? r.dataset.bg : ''), fg: k === 'custom' ? $('#tkFg').value : (r ? r.dataset.fg : ''), over_html: $('#tkHtml').checked };
+}
+function fillTick() {
+  if (tkDraft || busy('#fTick')) return;
+  const c = curTick();
+  $('#tkOn').checked = c.enabled !== false; $('#tkMsgs').value = (c.messages || []).join('\n'); $('#tkLabel').value = c.label || '';
+  $('#tkMode').value = c.mode; $('#tkDir').value = c.dir; $('#tkSpeed').value = c.speed; $('#tkPos').value = c.pos; $('#tkSize').value = c.size; $('#tkSep').value = c.sep || '•'; $('#tkHtml').checked = c.over_html !== false;
+  const pre = [...document.querySelectorAll('input[name=tkc]')].find(x => x.value !== 'custom' && (x.dataset.bg || '') === (c.bg || '') && (x.dataset.fg || '') === (c.fg || ''));
+  (pre || $('#tkc-custom')).checked = true; if (!pre) { $('#tkBg').value = c.bg || '#c8341f'; $('#tkFg').value = c.fg || '#ffffff'; }
+  tkUi();
+}
+function tkUi() { $('#tkCustom').hidden = !$('#tkc-custom').checked; $('#tkDir').closest('label').hidden = $('#tkMode').value !== 'scroll'; }
+$('#fTick').addEventListener('input', () => { tkUi(); tkDraft = readTick(); rPv(); });
+$('#fTick').addEventListener('change', () => { tkUi(); tkDraft = readTick(); rPv(); });
+$('#tkReset').onclick = () => { tkDraft = null; fillTick(); rPv(); };
+$('#fTick').addEventListener('submit', async e => { e.preventDefault(); const c = readTick();
+  if (c.enabled && !c.messages.length) return toast('اكتب رسالة واحدة على الأقل');
+  if (await act(() => updR({ ticker_cfg: c, ticker: '' }), 'حُفظ الشريط، ويظهر على الشاشات خلال ثوانٍ')) { tkDraft = null; fillTick(); } });
 
 /* ---------- مينيو تجريبي ---------- */
 async function demo() {
