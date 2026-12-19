@@ -1,4 +1,4 @@
-.tv{position:absolute;top:0;left:0;width:1920px;height:1080px;transform-origin:0 0;display:flex;flex-direction:column;background:var(--tb);color:var(--ti);font-family:'IBM Plex Sans Arabic',sans-serif;direction:rtl;overflow:hidden;line-height:1.3}
+.tv{position:absolute;top:0;left:0;width:1920px;height:1080px;transform-origin:0 0;display:flex;flex-direction:column;background:var(--tb);color:var(--ti);font-family:'IBM Plex Sans Arabic',sans-serif;overflow:hidden;line-height:1.3}
 .th-night{--tb:#0f3d3e;--ti:#fdf6e3;--ta:#ffb000;--tm:#a9cbc7;--tc:#175a5b}
 .th-saffron{--tb:#f4ad0d;--ti:#2a1608;--ta:#a3231a;--tm:#6b4512;--tc:#ffcf55}
 .th-tomato{--tb:#b3301b;--ti:#fff8ef;--ta:#ffd166;--tm:#f6c3b4;--tc:#c94a31}
@@ -107,3 +107,7 @@
 .ttrack i{font-style:normal;opacity:.6;margin:0 18px}
 .md-fade .ttrack,.md-static .ttrack{left:0;right:0;text-align:center;overflow:hidden;text-overflow:ellipsis;transition:opacity .45s}
 .md-fade .ttrack.fo{opacity:0}
+.pmark{width:200px;height:auto}
+.pair h1 span,.pcode p span{display:block;font-size:.55em;font-weight:500;opacity:.7;margin-top:8px;direction:ltr}
+.pair .pcode p span{font-size:30px}
+.pair .pcode p{text-align:center}

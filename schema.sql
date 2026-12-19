@@ -442,6 +442,170 @@ grant execute on function public.public_settings() to anon, authenticated;
 grant execute on function public.tv_status(uuid) to anon, authenticated;
 grant execute on function public.pair_create() to anon, authenticated;
 
+-- =====================================================================
+-- Creanas TV — الإصدار 4: الخصائص، الحدود، الاشتراك، الإعلان، لغة الشاشة
+-- =====================================================================
+alter table public.restaurants add column if not exists screen_lang text not null default 'ar';
+alter table public.restaurants add column if not exists features jsonb not null default '{}';   -- تفعيل/إيقاف خاص بهذا الحساب
+alter table public.restaurants add column if not exists max_screens int;                        -- فارغ = الحد العام
+alter table public.restaurants add column if not exists expires_at timestamptz;                 -- فارغ = بدون انتهاء
+alter table public.restaurants add column if not exists note text not null default '';         -- ملاحظة المدير
+alter table public.app_settings add column if not exists features jsonb not null default '{}';  -- الخصائص لكل الحسابات
+alter table public.app_settings add column if not exists announce text not null default '';    -- إعلان يظهر في كل لوحات التحكم
+alter table public.app_settings add column if not exists default_max_screens int not null default 3;
+
+create or replace function public.my_restaurant() returns uuid
+language sql stable security definer set search_path = public as $$
+  select id from public.restaurants
+   where owner = auth.uid() and status = 'active' and (expires_at is null or expires_at > now()) limit 1
+$$;
+
+create or replace function public.guard_status() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not public.is_admin() then
+    if tg_op = 'INSERT' then
+      new.status := 'pending'; new.features := '{}'; new.max_screens := null; new.expires_at := null; new.note := '';
+      if not (select signup_open from public.app_settings where id = 1) then raise exception 'signup_closed'; end if;
+    else
+      new.status := old.status; new.features := old.features; new.max_screens := old.max_screens;
+      new.expires_at := old.expires_at; new.note := old.note;
+    end if;
+  end if;
+  return new;
+end $$;
+
+create or replace function public.pair_claim(p_code text, p_name text, p_layout text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare r uuid := public.my_restaurant(); sid uuid; o int; lim int;
+begin
+  if r is null then raise exception 'no_restaurant'; end if;
+  select coalesce(x.max_screens, s.default_max_screens) into lim from public.restaurants x, public.app_settings s where x.id = r and s.id = 1;
+  if lim is not null and (select count(*) from public.screens where restaurant_id = r) >= lim then raise exception 'screen_limit'; end if;
+  perform 1 from public.pairings
+    where code = p_code and screen_id is null and created_at > now() - interval '15 minutes' for update;
+  if not found then raise exception 'invalid_code'; end if;
+  select coalesce(max(ord) + 1, 0) into o from public.screens where restaurant_id = r;
+  insert into public.screens(restaurant_id, name, layout, ord)
+    values (r, coalesce(nullif(trim(p_name), ''), 'Screen ' || (o + 1)), coalesce(nullif(p_layout, ''), 'split'), o)
+    returning id into sid;
+  update public.pairings set screen_id = sid where code = p_code;
+  return sid;
+end $$;
+
+-- حماية إضافية: لا شاشة جديدة فوق الحد حتى بدون رمز
+create or replace function public.guard_screens() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare lim int;
+begin
+  if auth.uid() is null or public.is_admin() then return new; end if;
+  select coalesce(x.max_screens, s.default_max_screens) into lim from public.restaurants x, public.app_settings s where x.id = new.restaurant_id and s.id = 1;
+  if lim is not null and (select count(*) from public.screens where restaurant_id = new.restaurant_id) >= lim then raise exception 'screen_limit'; end if;
+  return new;
+end $$;
+drop trigger if exists guard_screens on public.screens;
+create trigger guard_screens before insert on public.screens for each row execute function public.guard_screens();
+
+create or replace function public.public_settings() returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object('pair_qr', pair_qr, 'signup_open', signup_open, 'features', features, 'announce', announce,
+                           'default_max_screens', default_max_screens)
+    from public.app_settings where id = 1
+$$;
+
+create or replace function public.tv_payload(p_token uuid) returns json
+language sql stable security definer set search_path = public as $$
+  select json_build_object(
+    'now', now(),
+    'restaurant', (select json_build_object('name', r.name, 'currency', r.currency, 'theme', r.theme, 'ticker', r.ticker,
+                    'qr_url', r.qr_url, 'logo_url', r.logo_url, 'ready_nums', r.ready_nums, 'rev', r.rev,
+                    'status', case when r.expires_at is not null and r.expires_at <= now() then 'expired' else r.status end,
+                    'screen_lang', r.screen_lang,
+                    'features', (select a.features from public.app_settings a where a.id = 1) || r.features,
+                    'alert_text', r.alert_text, 'alert_until', r.alert_until, 'ticker_cfg', r.ticker_cfg)
+                   from public.restaurants r where r.id = s.restaurant_id),
+    'screen', json_build_object('id', s.id, 'name', s.name, 'layout', s.layout, 'category_ids', s.category_ids,
+                    'page_id', s.page_id, 'playlist', s.playlist, 'orientation', s.orientation,
+                    'open_from', s.open_from, 'open_to', s.open_to, 'show_ticker', s.show_ticker),
+    'pages', coalesce((select json_agg(json_build_object('id', p.id, 'name', p.name, 'html', p.html, 'file_url', p.file_url, 'updated_at', p.updated_at))
+        from public.pages p where p.restaurant_id = s.restaurant_id
+         and (p.id = s.page_id or p.id::text in (select x->>'page_id' from jsonb_array_elements(s.playlist) x))), '[]'::json),
+    'categories', coalesce((select json_agg(c order by c.ord) from
+        (select id, name, t_from, t_to, ord from public.categories where restaurant_id = s.restaurant_id) c), '[]'::json),
+    'items', coalesce((select json_agg(i order by i.ord) from
+        (select id, category_id, name, description, price, featured, available, ord from public.items where restaurant_id = s.restaurant_id) i), '[]'::json),
+    'offers', coalesce((select json_agg(o order by o.ord) from
+        (select id, title, note, price, old_price, image_url, duration, d_from, d_to, t_from, t_to, days, active, ord from public.offers where restaurant_id = s.restaurant_id) o), '[]'::json)
+  )
+  from public.screens s where s.token = p_token
+$$;
+
+create or replace function public.admin_list() returns json
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not_admin'; end if;
+  return coalesce((select json_agg(x order by x.created_at desc) from (
+    select u.id as user_id, u.email, u.created_at, u.last_sign_in_at,
+           coalesce(u.raw_user_meta_data->>'restaurant_name', '') as wanted_name,
+           r.id as restaurant_id, r.name, r.logo_url, coalesce(r.status, 'pending') as status,
+           r.features, r.max_screens, r.expires_at, r.note,
+           (select count(*) from public.screens s where s.restaurant_id = r.id) as screens,
+           (select count(*) from public.screens s where s.restaurant_id = r.id and s.last_seen > now() - interval '3 minutes') as online,
+           (select count(*) from public.items i where i.restaurant_id = r.id) as items,
+           (select count(*) from public.offers o where o.restaurant_id = r.id) as offers,
+           (select count(*) from public.pages p where p.restaurant_id = r.id) as pages,
+           exists(select 1 from public.admins a where a.user_id = u.id) as admin
+      from auth.users u left join public.restaurants r on r.owner = u.id) x), '[]'::json);
+end $$;
+
+-- تعديل حساب: الحالة، الحد، الانتهاء، الخصائص، الملاحظة
+create or replace function public.admin_update_account(p_user uuid, p jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not_admin'; end if;
+  if not exists(select 1 from public.restaurants where owner = p_user) then
+    insert into public.restaurants(owner, name)
+      select p_user, coalesce(nullif(raw_user_meta_data->>'restaurant_name', ''), 'Restaurant') from auth.users where id = p_user;
+  end if;
+  update public.restaurants set
+    status      = coalesce(p->>'status', status),
+    max_screens = case when p ? 'max_screens' then nullif(p->>'max_screens', '')::int else max_screens end,
+    expires_at  = case when p ? 'expires_at' then nullif(p->>'expires_at', '')::timestamptz else expires_at end,
+    features    = case when p ? 'features' then p->'features' else features end,
+    note        = coalesce(p->>'note', note)
+  where owner = p_user;
+end $$;
+
+create or replace function public.admin_make_admin(p_user uuid, p_on boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not_admin'; end if;
+  if p_user = auth.uid() and not p_on then raise exception 'self'; end if;
+  if p_on then insert into public.admins(user_id) values (p_user) on conflict do nothing;
+  else delete from public.admins where user_id = p_user; end if;
+end $$;
+
+create or replace function public.admin_save_settings(p jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not_admin'; end if;
+  update public.app_settings set
+    pair_qr = coalesce((p->>'pair_qr')::boolean, pair_qr),
+    signup_open = coalesce((p->>'signup_open')::boolean, signup_open),
+    features = case when p ? 'features' then p->'features' else features end,
+    announce = coalesce(p->>'announce', announce),
+    default_max_screens = coalesce((p->>'default_max_screens')::int, default_max_screens)
+  where id = 1;
+end $$;
+
+revoke all on function public.admin_update_account(uuid, jsonb) from public;
+revoke all on function public.admin_make_admin(uuid, boolean) from public;
+revoke all on function public.admin_save_settings(jsonb) from public;
+grant execute on function public.admin_update_account(uuid, jsonb) to authenticated;
+grant execute on function public.admin_make_admin(uuid, boolean) to authenticated;
+grant execute on function public.admin_save_settings(jsonb) to authenticated;
+grant execute on function public.public_settings() to anon, authenticated;
+
 -- ---------- أول مدير ----------
 -- بعد أن تنشئ حسابك في التطبيق، ضع بريدك هنا وشغّل السطرين:
 -- insert into public.admins(user_id) select id from auth.users where email = 'YOUR@EMAIL.COM' on conflict do nothing;

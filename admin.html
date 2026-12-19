@@ -3,141 +3,119 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>لوحة المدير</title>
-<meta name="theme-color" content="#ffffff">
+<title>Creanas TV · Admin</title>
+<meta name="theme-color" content="#f5f5f3">
 <meta name="robots" content="noindex">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="panel.css">
 <style>
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:18px 0}
-.stat{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:14px}
-.stat b{display:block;font:700 30px 'Readex Pro'}.stat span{color:var(--mut);font-size:14px}
-.stat.warn b{color:var(--acc)}
-.flt{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-.flt button{border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:8px 14px;min-height:42px;font-weight:600}
+.flt{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.flt button{border:1px solid var(--line);background:#fff;border-radius:99px;padding:7px 14px;min-height:40px;font-weight:600;font-size:14px}
 .flt button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .flt input{flex:1;min-width:200px}
-.ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.acc{background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:8px}
-.acc.pending{border-color:#f2a900;background:#fffbf0}
-.ah{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.ah b{font-size:17px}
-.badge{font-size:13px;font-weight:700;border-radius:99px;padding:3px 12px}
-.badge.pending{background:#fff1c7;color:#8a5a00}.badge.active{background:#e3f4ea;color:var(--ok)}.badge.suspended{background:#fde3dd;color:var(--acc)}
-.badge.adm{background:var(--ink);color:#fff}
-.meta{display:flex;gap:6px 16px;flex-wrap:wrap;color:var(--mut);font-size:14px}
-.ok-b{background:var(--ok)!important;color:#fff!important;border-color:var(--ok)!important}
-.sw2{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
-.sw2:first-of-type{border-top:0}
-.sw2 small{display:block;color:var(--mut)}
-.sw2 input{width:22px;height:22px;flex:none}
+.tbl{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 90px 110px auto;gap:12px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);cursor:pointer}
+.row:first-child{border-top:0}.row:hover{background:var(--soft)}
+.row .who{display:flex;align-items:center;gap:10px;min-width:0}.row .who div{min-width:0}
+.row .who b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row .who small{color:var(--mut);font-size:12.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .av{width:36px;height:36px;border-radius:10px;background:var(--soft);display:grid;place-items:center;font:700 15px 'Readex Pro';overflow:hidden;flex:none}
+.row .av img{width:100%;height:100%;object-fit:cover}
+.row .c{font-size:13.5px;color:var(--mut)}
+.thead{background:var(--soft);cursor:default;font-size:12.5px;font-weight:600;color:var(--mut)}.thead:hover{background:var(--soft)}
+@media (max-width:760px){.row{grid-template-columns:minmax(0,1fr) auto}.row .c,.thead{display:none}}
+.ftable{display:grid;gap:0}
+.frow{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.frow:first-child{border-top:0}.frow>div:first-child{flex:1}.frow b{display:block;font-weight:600}.frow small{color:var(--mut);font-size:13px}
+.seg{display:inline-flex;background:var(--soft);border-radius:10px;padding:3px;flex:none}
+.seg button{border:0;background:none;border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:600;color:var(--mut);min-height:34px}
+.seg button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.08)}
+.seg button[aria-pressed=true][data-v=on]{color:var(--ok)}.seg button[aria-pressed=true][data-v=off]{color:var(--danger)}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;font-size:14px}.kv span{color:var(--mut)}
 </style>
 </head>
 <body>
-<div class="boot" id="boot">جارٍ التحميل…</div>
+<div class="boot" id="boot"><img src="mark.png" width="72" alt="Creanas TV"></div>
 
 <section class="auth" id="noauth" hidden>
-  <div class="card">
-    <span class="mk">M</span>
-    <h1>لوحة المدير</h1>
-    <p class="lead" id="naMsg">سجّل الدخول أولاً بحساب المدير.</p>
-    <a class="pri" href="index.html" style="display:block;text-align:center;text-decoration:none">الذهاب إلى صفحة الدخول</a>
+  <div class="acard">
+    <img class="logo" src="logo.png" alt="Creanas TV">
+    <h1 data-i="adminPanel"></h1>
+    <p class="lead" id="naMsg"></p>
+    <a class="btn pri" href="index.html" style="width:100%" data-i="goLogin"></a>
   </div>
 </section>
 
-<div id="app" hidden>
-<header class="top"><div class="wrap">
-  <div class="brand"><span class="mk">M</span><div><h1>لوحة المدير</h1><span class="chip" id="who"></span></div></div>
-  <a class="tvbtn" href="index.html" style="text-decoration:none;display:inline-flex;align-items:center">لوحة مطعمي</a>
-</div></header>
-
-<main class="wrap" style="padding-bottom:60px">
-  <div class="stats" id="stats"></div>
-
-  <form class="box" id="fSet">
-    <h3>إعدادات عامة لكل المطاعم</h3>
-    <label class="sw2"><span>إظهار رمز QR في شاشة الربط على التلفاز<small>إذا أطفأته يظهر الرمز من 6 أرقام فقط.</small></span><input type="checkbox" id="sQr"></label>
-    <label class="sw2"><span>قبول تسجيلات جديدة<small>كل حساب جديد يبقى «بانتظار الموافقة» حتى توافق عليه هنا. أطفئه لإغلاق التسجيل تماماً.</small></span><input type="checkbox" id="sSign"></label>
-    <div class="acts"><button class="pri" type="submit">احفظ الإعدادات</button></div>
-  </form>
-
-  <div class="box">
-    <h3>الحسابات</h3>
-    <div class="flt" id="flt">
-      <button type="button" data-f="all" aria-pressed="true">الكل</button>
-      <button type="button" data-f="pending" aria-pressed="false">بانتظار الموافقة</button>
-      <button type="button" data-f="active" aria-pressed="false">مفعّلة</button>
-      <button type="button" data-f="suspended" aria-pressed="false">موقوفة</button>
-      <input id="q" type="search" placeholder="ابحث بالبريد أو اسم المطعم" aria-label="بحث">
+<div class="shell" id="app" hidden>
+  <aside class="side" id="side">
+    <div class="brand"><img src="mark.png" alt=""><b>Creanas<span> TV</span></b></div>
+    <div class="rcard"><span class="av" data-ic="shield" style="background:var(--acc)"></span><div><b data-i="adminPanel"></b><small id="who"></small></div></div>
+    <nav class="nav" id="nav">
+      <a href="#/home" data-v="home" data-ic="home"><span data-i="aHome"></span></a>
+      <a href="#/accounts" data-v="accounts" data-ic="users"><span data-i="aAccounts"></span><span class="cnt" id="pendCnt" hidden></span></a>
+      <h6 data-i="gPlatform"></h6>
+      <a href="#/features" data-v="features" data-ic="spark"><span data-i="aFeatures"></span></a>
+      <a href="#/settings" data-v="settings" data-ic="gear"><span data-i="aSettings"></span></a>
+      <h6 data-i="gAccount"></h6>
+      <a href="index.html" data-ic="tv"><span data-i="myPanel"></span></a>
+    </nav>
+    <div class="sfoot">
+      <div class="langs"><button type="button" data-lang="ar">العربية</button><button type="button" data-lang="fr">Français</button></div>
+      <button class="out" type="button" id="outBtn" data-ic="out"><span data-i="logout"></span></button>
     </div>
-    <ul class="ul" id="list"></ul>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+  <div class="mainw">
+    <header class="topbar"><button class="burger" type="button" id="burger" data-ia="openNav" data-ic="menu"></button><h1 id="vTitle"></h1><button class="btn" type="button" id="reload" data-ic="clock"><span data-i="refresh"></span></button></header>
+    <main class="page">
+      <section class="view" id="v-home">
+        <div class="stats" id="stats"></div>
+        <div class="card"><h3 data-i="pendingT"></h3><p class="sub" data-i="pendingSub"></p><div id="pendList"></div></div>
+        <div class="card"><h3 data-i="expiringT"></h3><p class="sub" data-i="expiringSub"></p><div id="expList"></div></div>
+      </section>
+      <section class="view" id="v-accounts">
+        <div class="flt" id="flt">
+          <button type="button" data-f="all" aria-pressed="true" data-i="fAll"></button>
+          <button type="button" data-f="pending" aria-pressed="false" data-i="st_pending"></button>
+          <button type="button" data-f="active" aria-pressed="false" data-i="st_active"></button>
+          <button type="button" data-f="suspended" aria-pressed="false" data-i="st_suspended"></button>
+          <button type="button" data-f="expired" aria-pressed="false" data-i="st_expired"></button>
+          <input id="q" type="search" data-ip="searchPh" data-ia="searchPh">
+        </div>
+        <div class="tbl" id="list"></div>
+      </section>
+      <section class="view" id="v-features">
+        <form class="card" id="fFeat"><h3 data-i="aFeatures"></h3><p class="sub" data-i="featSub"></p><div class="ftable" id="featList"></div><div class="acts mt"><button class="btn pri" type="submit" data-i="save"></button></div></form>
+      </section>
+      <section class="view" id="v-settings">
+        <form class="card" id="fSet">
+          <h3 data-i="aSettings"></h3><p class="sub" data-i="setSub"></p>
+          <div class="ftable">
+            <div class="frow"><div><b data-i="sSign"></b><small data-i="sSignH"></small></div><label class="sw"><input type="checkbox" id="sSign"><i></i></label></div>
+            <div class="frow"><div><b data-i="sQr"></b><small data-i="sQrH"></small></div><label class="sw"><input type="checkbox" id="sQr"><i></i></label></div>
+            <div class="frow"><div><b data-i="sMax"></b><small data-i="sMaxH"></small></div><input id="sMax" type="number" min="1" max="999" style="width:100px"></div>
+          </div>
+          <label class="f mt"><span data-i="announce"></span><textarea id="sAnn" rows="3" maxlength="300" data-ip="announcePh"></textarea><small data-i="announceH"></small></label>
+          <div class="acts mt"><button class="btn pri" type="submit" data-i="save"></button></div>
+        </form>
+      </section>
+    </main>
   </div>
-</main>
 </div>
-<div id="toast" role="status" aria-live="polite"></div>
 
+<div class="drawer" id="dAcc" hidden><form class="dpanel" id="fAcc">
+  <div class="dhead"><h3 id="accTitle"></h3><button type="button" class="btn ghost icon" data-close data-ia="close" data-ic="x"></button></div>
+  <div class="dbody fields" id="accBody"></div>
+  <div class="dfoot"><button class="btn pri" type="submit" data-i="save"></button><span class="sp"></span><button type="button" class="btn ghost dangerb" id="accDel" data-ic="trash"><span data-i="delAcc"></span></button></div>
+</form></div>
+
+<div id="toast" role="status" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script>
-{
-const CFG = window.MTV_CONFIG, $ = s => document.querySelector(s);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
-let me = null, rows = [], filter = 'all';
-const ST = { pending: 'بانتظار الموافقة', active: 'مفعّل', suspended: 'موقوف' };
-function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 3500); }
-async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
-function show(id) { ['boot', 'noauth', 'app'].forEach(x => $('#' + x).hidden = x !== id); }
-function ago(t) { if (!t) return 'لم يدخل بعد'; const m = Math.round((Date.now() - new Date(t)) / 60000); if (m < 1) return 'الآن'; if (m < 60) return 'منذ ' + m + ' دقيقة'; const h = Math.round(m / 60); if (h < 24) return 'منذ ' + h + ' ساعة'; return 'منذ ' + Math.round(h / 24) + ' يوم'; }
-const day = t => t ? new Date(t).toLocaleDateString('ar-MA', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
-function armed(b) { if (b.dataset.armed) return true; b.dataset.armed = '1'; const t = b.textContent; b.textContent = 'اضغط مرة أخرى للتأكيد'; b.classList.add('warn'); setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = t; b.classList.remove('warn'); } }, 3500); return false; }
-
-async function load() {
-  rows = await q(sb.rpc('admin_list'));
-  const s = await q(sb.rpc('public_settings'));
-  if (!document.activeElement || !$('#fSet').contains(document.activeElement)) { $('#sQr').checked = s.pair_qr !== false; $('#sSign').checked = s.signup_open !== false; }
-  render();
-}
-function render() {
-  const c = k => rows.filter(r => r.status === k).length;
-  const online = rows.reduce((a, r) => a + Number(r.online || 0), 0), screens = rows.reduce((a, r) => a + Number(r.screens || 0), 0);
-  $('#stats').innerHTML = [[rows.length, 'كل الحسابات'], [c('pending'), 'بانتظار الموافقة', c('pending') ? 'warn' : ''], [c('active'), 'مفعّلة'], [c('suspended'), 'موقوفة'], [online + ' / ' + screens, 'شاشات متصلة الآن']]
-    .map(([n, t, k]) => `<div class="stat ${k || ''}"><b>${esc(n)}</b><span>${t}</span></div>`).join('');
-  const term = $('#q').value.trim().toLowerCase();
-  const list = rows.filter(r => (filter === 'all' || r.status === filter) && (!term || (r.email + ' ' + (r.name || '') + ' ' + (r.wanted_name || '')).toLowerCase().includes(term)));
-  $('#list').innerHTML = list.length ? list.map(r => {
-    const self = r.user_id === me.id, st = r.status;
-    return `<li class="acc ${st}"><div class="ah"><b>${esc(r.name || r.wanted_name || 'بدون اسم')}</b><span class="badge ${st}">${ST[st]}</span>${r.admin ? '<span class="badge adm">مدير</span>' : ''}</div>
-      <div class="meta"><span>${esc(r.email)}</span><span>سجّل في ${esc(day(r.created_at))}</span><span>آخر دخول: ${esc(ago(r.last_sign_in_at))}</span><span>${Number(r.screens || 0)} شاشة · ${Number(r.online || 0)} متصلة</span><span>${Number(r.items || 0)} صنف</span></div>
-      <div class="btns">${st !== 'active' ? `<button type="button" class="ok-b" data-a="active" data-u="${esc(r.user_id)}">${st === 'pending' ? 'موافقة' : 'إعادة التفعيل'}</button>` : ''}${st === 'active' && !self ? `<button type="button" data-a="suspended" data-u="${esc(r.user_id)}">إيقاف الحساب</button>` : ''}${!self ? `<button type="button" class="del" data-a="delete" data-u="${esc(r.user_id)}">حذف الحساب نهائياً</button>` : ''}</div></li>`;
-  }).join('') : '<li class="empty">لا توجد حسابات هنا.</li>';
-}
-$('#flt').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f; document.querySelectorAll('#flt [data-f]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); render(); });
-$('#q').addEventListener('input', render);
-$('#list').addEventListener('click', async e => {
-  const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, u = b.dataset.u;
-  try {
-    if (a === 'delete') { if (!armed(b)) return; await q(sb.rpc('admin_delete_user', { p_user: u })); toast('حُذف الحساب وكل بياناته'); }
-    else { await q(sb.rpc('admin_set_status', { p_user: u, p_status: a })); toast(a === 'active' ? 'تم تفعيل الحساب' : 'أُوقف الحساب، وتوقفت شاشاته'); }
-    await load();
-  } catch (err) { toast('حدث خطأ: ' + (err.message || err)); }
-});
-$('#fSet').addEventListener('submit', async e => { e.preventDefault();
-  try { await q(sb.rpc('admin_settings', { p_pair_qr: $('#sQr').checked, p_signup_open: $('#sSign').checked })); toast('حُفظت الإعدادات'); } catch (err) { toast('حدث خطأ: ' + (err.message || err)); } });
-
-(async () => {
-  const { data } = await sb.auth.getSession();
-  me = data.session ? data.session.user : null;
-  if (!me) return show('noauth');
-  let ok = false; try { ok = await q(sb.rpc('is_admin')); } catch (e) {}
-  if (!ok) { $('#naMsg').textContent = 'هذا الحساب (' + me.email + ') ليس حساب مدير.'; return show('noauth'); }
-  $('#who').textContent = me.email; show('app');
-  try { await load(); } catch (e) { toast('تعذّر تحميل الحسابات'); }
-  setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 30000);
-})();
-}
-</script>
+<script src="ui.js"></script>
+<script src="i18n.js"></script>
+<script src="admin.js"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-/* MenuTV — رسم شاشة التلفاز (مشترك بين tv.html ومعاينة لوحة التحكم) */
+/* Creanas TV — رسم شاشة التلفاز (مشترك بين tv.html ومعاينة لوحة التحكم) */
 (function () {
   const MONTHS = ['يناير','فبراير','مارس','أبريل','ماي','يونيو','يوليوز','غشت','شتنبر','أكتوبر','نونبر','دجنبر'];
   const DAYS = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
@@ -19,17 +19,31 @@
   const offerLive = o => o.active !== false && inDate(o.d_from, o.d_to) && inTime(o.t_from, o.t_to) && inDays(o.days);
   const ORIENT = [['landscape','أفقي (عادي)'],['portrait','عمودي: التلفاز مضبوط عمودياً من إعداداته'],['rot90','عمودي: دوّر الصورة يميناً'],['rot270','عمودي: دوّر الصورة يساراً']];
   const HTML_CACHE = {};
+  /* نصوص الشاشة بالعربية والفرنسية */
+  const TT = {
+    ar: { noItems: 'لا توجد أصناف معروضة في هذا الوقت', noOffers: 'لا توجد عروض في هذا الوقت', offer: 'عرض', sold: 'نفد', star: 'مميز', from: 'من', to: 'إلى',
+      ready: 'الطلبات الجاهزة', noReady: 'لا توجد طلبات جاهزة الآن', readyShort: 'جاهز:', scan: 'امسح واطلب', closed: 'مغلق الآن · نفتح على الساعة',
+      paused: 'هذه الشاشة متوقفة مؤقتاً', pending: 'الحساب بانتظار التفعيل', expired: 'انتهى الاشتراك', alert: 'تنبيه', chooseHtml: 'اختر صفحة HTML لهذه الشاشة من لوحة التحكم',
+      loading: 'جارٍ تحميل الصفحة…', loadErr: 'تعذّر تحميل الصفحة، سنحاول مرة أخرى…', noScreen: 'لا توجد شاشة', cur: 'درهم' },
+    fr: { noItems: 'Aucun article à afficher pour le moment', noOffers: 'Aucune offre pour le moment', offer: 'Offre', sold: 'Épuisé', star: 'Top', from: 'De', to: 'à',
+      ready: 'Commandes prêtes', noReady: 'Aucune commande prête', readyShort: 'Prêt :', scan: 'Scannez pour commander', closed: 'Fermé · Ouverture à',
+      paused: 'Écran en pause', pending: 'Compte en attente d’activation', expired: 'Abonnement expiré', alert: 'Info', chooseHtml: 'Choisissez une page HTML pour cet écran',
+      loading: 'Chargement de la page…', loadErr: 'Impossible de charger la page, nouvel essai…', noScreen: 'Aucun écran', cur: 'DH' }
+  };
   const KINDS = [['split','المينيو + العروض'],['menu','المينيو كامل'],['offers','العروض فقط'],['ready','الطلبات الجاهزة'],['html','صفحة HTML']];
 
   /* opt.skew: فرق ساعة الخادم بالميلي ثانية */
   function createTV(root, opt) {
     opt = opt || {};
     let D = null, pg = 0, sl = 0, mt = 0, ot = 0, npg = 1, ticks = 0, si = 0, stt = 0, frameKey = '';
-    const steps = () => { const s = D.screen, p = (s.playlist || []).filter(x => x && x.kind); return p.length ? p : [{ kind: s.layout || 'split', page_id: s.page_id, seconds: 0 }]; };
+    const F = k => !D || !D.restaurant || !D.restaurant.features || D.restaurant.features[k] !== false;
+    const L = k => (TT[D && D.restaurant && D.restaurant.screen_lang === 'fr' ? 'fr' : 'ar'])[k];
+    const okKind = k => (k === 'offers' && !F('offers')) || (k === 'html' && !F('html')) || (k === 'ready' && !F('ready')) ? 'menu' : (k === 'split' && !F('offers') ? 'menu' : k);
+    const steps = () => { const s = D.screen, p = F('rotation') ? (s.playlist || []).filter(x => x && x.kind) : []; return (p.length ? p : [{ kind: s.layout || 'split', page_id: s.page_id, seconds: 0 }]).map(x => ({ ...x, kind: okKind(x.kind || 'split') })); };
     const step = () => { const a = steps(); return a[si % a.length]; };
-    const portrait = () => !!(D && D.screen && D.screen.orientation && D.screen.orientation !== 'landscape');
-    const offersNow = () => (D.offers || []).filter(offerLive);
-    const alertOn = () => { const r = D.restaurant; if (!r.alert_text) return false; if (!r.alert_until) return true; return new Date(r.alert_until).getTime() > Date.now() + (opt.skew || 0); };
+    const portrait = () => !!(D && D.screen && F('portrait') && D.screen.orientation && D.screen.orientation !== 'landscape');
+    const offersNow = () => F('offers') ? (D.offers || []).filter(offerLive) : [];
+    const alertOn = () => { const r = D.restaurant; if (!r.alert_text || !F('alerts')) return false; if (!r.alert_until) return true; return new Date(r.alert_until).getTime() > Date.now() + (opt.skew || 0); };
     function groups() {
       const s = D.screen; let c = (D.categories || []).filter(x => inTime(x.t_from, x.t_to));
       if (s.category_ids && s.category_ids.length) c = c.filter(x => s.category_ids.includes(x.id));
@@ -43,18 +57,18 @@
     const dots = (n, k) => n > 1 ? `<div class="dots">${Array.from({ length: n }, (_, i) => `<span class="${i === k ? 'on' : ''}"></span>`).join('')}</div>` : '';
     function menuHTML(cols, cap) {
       const ps = pages(groups(), cap); npg = ps.length || 1;
-      if (!ps.length) return `<div class="tvmsg">لا توجد أصناف معروضة في هذا الوقت</div>`;
+      if (!ps.length) return `<div class="tvmsg">${L('noItems')}</div>`;
       const k = pg % ps.length;
-      return `<div class="mcols" style="--cols:${cols}">${ps[k].map(g => `<section class="mcat"><h2>${esc(g.c.name)}</h2><ul>${g.items.map(i => `<li class="${i.available === false ? 'out' : ''}"><span class="nm">${esc(i.name)}${i.available === false ? '<span class="so">نفد</span>' : i.featured ? '<em>مميز</em>' : ''}</span><i></i><span class="pr">${esc(money(i.price))}</span>${i.description ? `<small>${esc(i.description)}</small>` : ''}</li>`).join('')}</ul></section>`).join('')}</div>${dots(ps.length, k)}`;
+      return `<div class="mcols" style="--cols:${cols}">${ps[k].map(g => `<section class="mcat"><h2>${esc(g.c.name)}</h2><ul>${g.items.map(i => `<li class="${i.available === false ? 'out' : ''}"><span class="nm">${esc(i.name)}${i.available === false ? `<span class="so">${L('sold')}</span>` : i.featured ? `<em>${L('star')}</em>` : ''}</span><i></i><span class="pr">${esc(money(i.price))}</span>${i.description ? `<small>${esc(i.description)}</small>` : ''}</li>`).join('')}</ul></section>`).join('')}</div>${dots(ps.length, k)}`;
     }
     function offerHTML() {
-      const of = offersNow(); if (!of.length) return `<div class="tvmsg">لا توجد عروض في هذا الوقت</div>`;
-      const o = of[sl % of.length], im = imgOk(o.image_url), cur = D.restaurant.currency || 'درهم';
-      return `<div class="off ${im ? 'hasimg' : ''}">${im ? `<img src="${esc(o.image_url)}" alt="">` : ''}<div class="offt"><span class="tag">عرض</span><h2>${esc(o.title)}</h2>${o.note ? `<p>${esc(o.note)}</p>` : ''}${o.price != null && o.price !== '' ? `<div class="pp"><b>${esc(money(o.price))} <small>${esc(cur)}</small></b>${o.old_price ? `<s>${esc(money(o.old_price))}</s>` : ''}</div>` : ''}${o.t_from && o.t_to ? `<span class="when">من ${esc(o.t_from)} إلى ${esc(o.t_to)}</span>` : ''}</div>${dots(of.length, sl % of.length)}</div>`;
+      const of = offersNow(); if (!of.length) return `<div class="tvmsg">${L('noOffers')}</div>`;
+      const o = of[sl % of.length], im = imgOk(o.image_url), cur = D.restaurant.currency || L('cur');
+      return `<div class="off ${im ? 'hasimg' : ''}">${im ? `<img src="${esc(o.image_url)}" alt="">` : ''}<div class="offt"><span class="tag">${L('offer')}</span><h2>${esc(o.title)}</h2>${o.note ? `<p>${esc(o.note)}</p>` : ''}${o.price != null && o.price !== '' ? `<div class="pp"><b>${esc(money(o.price))} <small>${esc(cur)}</small></b>${o.old_price ? `<s>${esc(money(o.old_price))}</s>` : ''}</div>` : ''}${o.t_from && o.t_to ? `<span class="when">${L('from')} ${esc(o.t_from)} ${L('to')} ${esc(o.t_to)}</span>` : ''}</div>${dots(of.length, sl % of.length)}</div>`;
     }
     function readyHTML() {
       const n = (D.restaurant.ready_nums || []).slice(-12);
-      return `<div class="ready"><h2>الطلبات الجاهزة</h2>${n.length ? `<div class="rg">${n.map((x, i) => `<b class="${i === n.length - 1 ? 'new' : ''}">${esc(x)}</b>`).join('')}</div>` : '<p class="tvmsg" style="height:auto">لا توجد طلبات جاهزة الآن</p>'}</div>`;
+      return `<div class="ready"><h2>${L('ready')}</h2>${n.length ? `<div class="rg">${n.map((x, i) => `<b class="${i === n.length - 1 ? 'new' : ''}">${esc(x)}</b>`).join('')}</div>` : `<p class="tvmsg" style="height:auto">${L('noReady')}</p>`}</div>`;
     }
     const logo = (r, cls) => imgOk(r.logo_url) ? `<img class="${cls}" src="${esc(r.logo_url)}" alt="">` : `<span class="${cls}">${esc((r.name || 'م').trim().charAt(0))}</span>`;
     /* هيكل ثابت: المحتوى + شريط الرسائل + التنبيه، حتى لا تتوقف حركة الشريط عند كل تحديث */
@@ -67,7 +81,7 @@
       let ov = root.querySelector(':scope>.alertov');
       if (D && D.restaurant && alertOn()) {
         if (!ov) { ov = document.createElement('div'); ov.className = 'alertov'; root.append(ov); }
-        const t = D.restaurant.alert_text; if (ov.dataset.t !== t) { ov.dataset.t = t; ov.innerHTML = `<b>تنبيه</b><p>${esc(t)}</p>`; }
+        const t = D.restaurant.alert_text; if (ov.dataset.t !== t) { ov.dataset.t = t; ov.innerHTML = `<b>${L('alert')}</b><p>${esc(t)}</p>`; }
       } else if (ov) ov.remove();
     }
     /* ---------- شريط الرسائل ---------- */
@@ -81,7 +95,7 @@
     }
     const hex = v => /^#[0-9a-f]{6}$/i.test(v || '') ? v : '';
     function ticker(kind) {
-      const c = tcfg(), show = !!(c.enabled && c.messages.length && D.screen.show_ticker !== false && (kind !== 'html' || c.over_html));
+      const c = tcfg(), show = !!(F('ticker') && c.enabled && c.messages.length && D.screen.show_ticker !== false && (kind !== 'html' || c.over_html));
       const key = show ? JSON.stringify(c) : 'off';
       if (key === tbKey && (!show || root.querySelector(':scope>.tbar'))) return;
       tbKey = key; clearInterval(tbTimer); if (tbAnim) { tbAnim.cancel(); tbAnim = null; }
@@ -109,6 +123,7 @@
     function setShape() {
       const cls = 'tv th-' + (['night', 'saffron', 'tomato'].includes(D.restaurant.theme) ? D.restaurant.theme : 'night') + (portrait() ? ' portrait' : '');
       const rot = (D.screen.orientation === 'rot90' || D.screen.orientation === 'rot270') && !opt.noRotate ? D.screen.orientation : '';
+      root.dir = D.restaurant.screen_lang === 'fr' ? 'ltr' : 'rtl';
       if (root.className !== cls || (root.dataset.rot || '') !== rot) { root.className = cls; root.dataset.rot = rot; if (root._fit) root._fit(); if (opt.onShape) opt.onShape(portrait()); }
     }
     /* سكربت صغير يُحقن في صفحة HTML ليشغّل الصوت والفيديو تلقائياً عند ظهورها */
@@ -121,17 +136,17 @@
       return m ? html.replace(m[0], m[0] + AUTOPLAY) : AUTOPLAY + html;
     }
     function render() {
-      if (!D || !D.screen || !D.restaurant) { root.className = 'tv th-night'; root.innerHTML = '<div class="tvmsg">لا توجد شاشة</div>'; frameKey = ''; tbKey = ''; return; }
+      if (!D || !D.screen || !D.restaurant) { root.className = 'tv th-night'; root.innerHTML = '<div class="tvmsg">—</div>'; frameKey = ''; tbKey = ''; return; }
       setShape();
       const r = D.restaurant, s = D.screen, P = portrait(), body = parts();
       if (r.status && r.status !== 'active') {
         frameKey = ''; tbKey = ''; const tb = root.querySelector(':scope>.tbar'); if (tb) tb.remove();
-        body.innerHTML = `<div class="closed">${logo(r, 'plg')}<h1>${esc(r.name || '')}</h1><p>${r.status === 'suspended' ? 'هذه الشاشة متوقفة مؤقتاً' : 'الحساب بانتظار التفعيل'}</p></div>`;
+        body.innerHTML = `<div class="closed">${logo(r, 'plg')}<h1>${esc(r.name || '')}</h1><p>${L(r.status === 'suspended' ? 'paused' : r.status === 'expired' ? 'expired' : 'pending')}</p></div>`;
         return overlay();
       }
-      if ((s.open_from && s.open_to) && !inTime(s.open_from, s.open_to)) {
+      if (F('hours') && (s.open_from && s.open_to) && !inTime(s.open_from, s.open_to)) {
         frameKey = ''; ticker('closed');
-        body.innerHTML = `<div class="closed">${logo(r, 'plg')}<h1>${esc(r.name || '')}</h1><p>مغلق الآن · نفتح على الساعة ${esc(s.open_from)}</p></div>`;
+        body.innerHTML = `<div class="closed">${logo(r, 'plg')}<h1>${esc(r.name || '')}</h1><p>${L('closed')} ${esc(s.open_from)}</p></div>`;
         return overlay();
       }
       const st = step(), kind = st.kind || 'split';
@@ -141,35 +156,35 @@
         const key = pgx ? pgx.id + ':' + (pgx.updated_at || '') + ':' + (pgx.file_url || pgx.html.length) + ':' + si : 'none';
         if (key === frameKey && body.querySelector('iframe, .tvmsg.loading')) return overlay();
         frameKey = key;
-        if (!pgx) { body.innerHTML = '<div class="tvmsg">اختر صفحة HTML لهذه الشاشة من لوحة التحكم</div>'; return overlay(); }
+        if (!pgx) { body.innerHTML = `<div class="tvmsg">${L('chooseHtml')}</div>`; return overlay(); }
         const show = html => {
           if (frameKey !== key) return;
           body.innerHTML = '';
           const f = document.createElement('iframe');
           f.className = 'htmlpage'; f.setAttribute('sandbox', 'allow-scripts'); f.setAttribute('referrerpolicy', 'no-referrer');
           if (!opt.noSound) f.setAttribute('allow', 'autoplay; fullscreen');
-          f.title = pgx.name || 'صفحة';
+          f.title = pgx.name || 'page';
           f.srcdoc = inject(html); body.append(f); overlay();
         };
         if (pgx.file_url && !pgx.html) {
           if (HTML_CACHE[pgx.file_url]) show(HTML_CACHE[pgx.file_url]);
           else {
-            body.innerHTML = '<div class="tvmsg loading">جارٍ تحميل الصفحة…</div>';
+            body.innerHTML = `<div class="tvmsg loading">${L('loading')}</div>`;
             fetch(pgx.file_url).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
               .then(t => { HTML_CACHE[pgx.file_url] = t; show(t); })
-              .catch(() => { if (frameKey === key) { frameKey = ''; body.innerHTML = '<div class="tvmsg">تعذّر تحميل الصفحة، سنحاول مرة أخرى…</div>'; } });
+              .catch(() => { if (frameKey === key) { frameKey = ''; body.innerHTML = `<div class="tvmsg">${L('loadErr')}</div>`; } });
           }
         } else show(pgx.html);
         return overlay();
       }
       frameKey = '';
-      const q = qrSvg(r.qr_url);
+      const q = F('qr') ? qrSvg(r.qr_url) : '';
       let main, cls = '';
       if (kind === 'offers') { main = offerHTML(); cls = 'full'; }
       else if (kind === 'ready') main = readyHTML();
-      else if (kind === 'split') { const n = r.ready_nums || []; main = `<div class="split"><div>${menuHTML(2, P ? 40 : 26)}</div><div class="sidebox">${offerHTML()}${n.length ? `<div class="rdbar"><small>جاهز:</small> ${n.slice(-4).map(esc).join(' · ')}</div>` : ''}</div></div>`; }
+      else if (kind === 'split') { const n = F('ready') ? (r.ready_nums || []) : []; main = `<div class="split"><div>${menuHTML(2, P ? 40 : 26)}</div><div class="sidebox">${offerHTML()}${n.length ? `<div class="rdbar"><small>${L('readyShort')}</small> ${n.slice(-4).map(esc).join(' · ')}</div>` : ''}</div></div>`; }
       else { main = menuHTML(P ? 2 : 3, P ? 60 : 40); if (q) cls = 'hasqr'; }
-      body.innerHTML = `<header class="tvh">${logo(r, 'lg')}<b>${esc(r.name || '')}</b><span class="tvclock">${clock()}</span></header><main class="tvm ${cls}">${main}${q && kind !== 'split' ? `<div class="qrbox">${q}امسح واطلب</div>` : ''}</main>`;
+      body.innerHTML = `<header class="tvh">${logo(r, 'lg')}<b>${esc(r.name || '')}</b><span class="tvclock">${clock()}</span></header><main class="tvm ${cls}">${main}${q && kind !== 'split' ? `<div class="qrbox">${q}${L('scan')}</div>` : ''}</main>`;
       overlay();
     }
     setInterval(() => {
@@ -196,5 +211,5 @@
     tv._fit = go; new ResizeObserver(go).observe(stage); go();
   }
 
-  window.MTV = { createTV, fit, esc, money, inTime, inDate, inDays, fd, clock, imgOk, qrSvg, offerLive, KINDS, DAYS, ORIENT };
+  window.MTV = { TT, createTV, fit, esc, money, inTime, inDate, inDays, fd, clock, imgOk, qrSvg, offerLive, KINDS, DAYS, ORIENT };
 })();

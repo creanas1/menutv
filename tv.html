@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>شاشة العرض</title>
+<title>Creanas TV</title>
 <meta name="theme-color" content="#0f3d3e">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon.png" type="image/png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
@@ -27,9 +27,9 @@ body.ctl .tvctl{opacity:1;pointer-events:auto}
 </head>
 <body>
 <div class="stage" id="stage"><div class="tv th-night" id="tv"><div class="tvmsg">جارٍ التحميل…</div></div></div>
-<div class="tvctl"><button id="fsBtn" type="button">ملء الشاشة</button><button id="unBtn" type="button">إعادة الربط</button></div>
-<div class="snd" id="snd">اضغط OK في جهاز التحكم مرة واحدة لتشغيل الصوت</div>
-<div class="net" id="net">لا يوجد اتصال بالإنترنت · الشاشة تعرض آخر نسخة محفوظة</div>
+<div class="tvctl"><button id="fsBtn" type="button">ملء الشاشة · Plein écran</button><button id="unBtn" type="button">إعادة الربط · Réassocier</button></div>
+<div class="snd" id="snd">اضغط OK لتشغيل الصوت · Appuyez sur OK pour le son</div>
+<div class="net" id="net">لا يوجد اتصال · Hors ligne — dernière version affichée</div>
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
@@ -96,7 +96,8 @@ async function startShow() {
 function pairHTML() {
   const q = pair.show_qr === false ? '' : M.qrSvg(PANEL + '#link-' + pair.code);
   root.className = 'tv th-night';
-  root.innerHTML = `<div class="pair"><span class="plg">${M.esc((CFG.APP_NAME || 'M').charAt(0))}</span><h1>اربط هذه الشاشة بمطعمك</h1><div class="prow"><div class="pcode"><p>اكتب هذا الرمز في لوحة التحكم:</p><div class="code">${pair.code.split('').map(d => `<b>${d}</b>`).join('')}</div><ol><li>افتح لوحة التحكم على هاتفك</li><li>الشاشات ← اربط تلفازاً جديداً</li><li>اكتب الرمز واضغط «اربط الشاشة»</li></ol></div>${q ? `<div class="pqr">${q}<span>أو امسح الرمز بهاتفك</span></div>` : ''}</div><small>يتجدد الرمز تلقائياً كل 15 دقيقة</small></div>`;
+  root.dir = 'rtl';
+  root.innerHTML = `<div class="pair"><img class="pmark" src="mark-white.png" alt="Creanas TV"><h1>اربط هذه الشاشة<span>Associez cet écran</span></h1><div class="prow"><div class="pcode"><p>اكتب هذا الرمز في لوحة التحكم ← الشاشات<span>Saisissez ce code dans Écrans</span></p><div class="code">${pair.code.split('').map(d => `<b>${d}</b>`).join('')}</div></div>${q ? `<div class="pqr">${q}<span>أو امسح بهاتفك · ou scannez</span></div>` : ''}</div><small>يتجدد الرمز كل 15 دقيقة · Le code change toutes les 15 min</small></div>`;
   root.dataset.rot = ''; if (root._fit) root._fit();
 }
 async function startPair() {
@@ -109,7 +110,7 @@ async function startPair() {
     pairT = setTimeout(checkPair, 3000);
   } catch (e) {
     net(false); root.className = 'tv th-night';
-    root.innerHTML = '<div class="tvmsg">تعذّر الاتصال. تأكد من الإنترنت…</div>';
+    root.innerHTML = '<div class="tvmsg">تعذّر الاتصال · Connexion impossible…</div>';
     pairT = setTimeout(startPair, 8000);
   }
 }
@@ -146,7 +147,7 @@ function fs() { try { const r = document.documentElement; const p = (r.requestFu
 $('#fsBtn').onclick = fs;
 $('#unBtn').onclick = e => {
   const b = e.currentTarget;
-  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'اضغط مرة أخرى للتأكيد'; b.classList.add('warn'); setTimeout(() => { delete b.dataset.armed; b.textContent = 'إعادة الربط'; b.classList.remove('warn'); }, 3500); return; }
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'اضغط مرة أخرى · Appuyez encore'; b.classList.add('warn'); setTimeout(() => { delete b.dataset.armed; b.textContent = 'إعادة الربط · Réassocier'; b.classList.remove('warn'); }, 3500); return; }
   unpaired();
 };
 /* إبقاء الشاشة مشتعلة إن كان المتصفح يدعم ذلك */

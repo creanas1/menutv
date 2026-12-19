@@ -1,11 +1,9 @@
 {
-  "name": "MenuTV — لوحة التحكم",
-  "short_name": "MenuTV",
-  "lang": "ar",
-  "dir": "rtl",
+  "name": "Creanas TV",
+  "short_name": "Creanas TV",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#fffaf6",
-  "theme_color": "#b8321c",
-  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "background_color": "#f5f5f3",
+  "theme_color": "#17171a",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
 }
