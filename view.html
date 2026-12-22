@@ -2,6 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; font-src 'self' https: data:; connect-src 'self' https: wss:; frame-src 'self' https: blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Creanas TV</title>
 <meta name="robots" content="noindex">
@@ -12,7 +14,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:'IBM 
 iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}
 .msg{position:fixed;inset:0;display:grid;place-items:center;align-content:center;gap:18px;color:#f5f5f3;text-align:center;padding:24px;font-size:clamp(18px,3vw,34px)}
 .msg[hidden]{display:none}
-.msg img{width:clamp(70px,10vw,140px);opacity:.9}
+.msg img{width:clamp(150px,22vw,300px);height:auto;opacity:.95}
 .ctl{position:fixed;top:12px;left:12px;z-index:5;display:flex;gap:8px;opacity:0;pointer-events:none;transition:opacity .4s}
 body.on .ctl{opacity:1;pointer-events:auto}
 .ctl button{font:600 15px inherit;font-family:inherit;background:rgb(255 255 255/.92);color:#111;border:0;border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
@@ -21,7 +23,7 @@ body.on .ctl{opacity:1;pointer-events:auto}
 </style>
 </head>
 <body>
-<div class="msg" id="msg"><img src="mark-white.png" alt="Creanas TV"><span>جارٍ التحميل… · Chargement…</span></div>
+<div class="msg" id="msg"><img src="logo-white.png" alt="Creanas TV"><span>جارٍ التحميل… · Chargement…</span></div>
 <div class="ctl"><button id="fsBtn" type="button">ملء الشاشة · Plein écran</button></div>
 <div class="snd" id="snd" hidden><span>اضغط على الشاشة لتشغيل الصوت · Touchez l’écran pour le son</span></div>
 <script src="config.js"></script>

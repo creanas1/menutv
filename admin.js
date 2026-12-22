@@ -23,6 +23,11 @@ UI.dict({
   m1: ['+ شهر', '+ 1 mois'], m12: ['+ سنة', '+ 1 an'], noEnd: ['بدون انتهاء', 'Sans fin'],
   aFeat: ['خصائص هذا الحساب', 'Fonctionnalités du compte'], aFeatH: ['«عام» يتبع إعداد المنصة.', '« Global » suit le réglage plateforme.'], fGlobal: ['عام', 'Global'], fOn: ['مفعّل', 'Activé'], fOff: ['موقوف', 'Désactivé'],
   aNote: ['ملاحظة داخلية', 'Note interne'], notePh: ['رقم الهاتف، طريقة الدفع…', 'Téléphone, paiement…'], makeAdmin: ['صلاحيات المدير', 'Droits administrateur'],
+  mfaSetupT: ['فعّل التحقق بخطوتين', 'Activez la double authentification'],
+  mfaSetupL: ['لوحة المدير محمية برمز إضافي. امسح هذا الرمز بتطبيق Google Authenticator أو Microsoft Authenticator، ثم اكتب الرقم المكوّن من 6 أرقام.', 'Scannez ce QR avec Google Authenticator ou Microsoft Authenticator, puis saisissez le code à 6 chiffres.'],
+  mfaSecretL: ['أو أدخل هذا المفتاح يدوياً في التطبيق. احتفظ به في مكان آمن: ستحتاجه إن غيّرت هاتفك.', 'Ou saisissez cette clé manuellement. Conservez-la en lieu sûr.'],
+  mfaT: ['التحقق بخطوتين', 'Double authentification'], mfaL: ['اكتب الرمز الظاهر الآن في تطبيق المصادقة على هاتفك.', 'Saisissez le code affiché dans votre application d’authentification.'],
+  mfaCode: ['الرمز (6 أرقام)', 'Code (6 chiffres)'], mfaVerify: ['تحقّق', 'Vérifier'], mfaBad: ['الرمز غير صحيح أو انتهى وقته. جرّب الرمز الجديد.', 'Code incorrect ou expiré.'],
   delAcc: ['حذف الحساب', 'Supprimer le compte'], accDeleted: ['حُذف الحساب وكل بياناته', 'Compte supprimé'], never: ['لم يدخل بعد', 'Jamais'], loadErr: ['تعذّر تحميل الحسابات', 'Chargement impossible']
 });
 const CFG = window.MTV_CONFIG, U = UI, t = U.t, I = U.I, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -37,7 +42,7 @@ const pill = s => `<span class="pill ${s === 'active' ? 'ok' : s === 'pending' ?
 function toast(m) { const e = $('#toast'); e.textContent = m; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 3500); }
 async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
 const fail = err => toast(t('eGeneric') + ': ' + (err.message || err));
-function show(id) { ['boot', 'noauth', 'app'].forEach(x => $('#' + x).hidden = x !== id); }
+function show(id) { ['boot', 'noauth', 'mfa', 'app'].forEach(x => $('#' + x).hidden = x !== id); }
 function ago(x) { if (!x) return t('never'); return new Date(x).toLocaleString(LOC(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
 function armed(b) { if (b.dataset.armed) return true; b.dataset.armed = '1'; const h = b.innerHTML; b.textContent = t('confirmAgain'); b.classList.add('warn'); setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.innerHTML = h; b.classList.remove('warn'); } }, 3500); return false; }
 const av = r => r.logo_url ? `<span class="av"><img src="${esc(r.logo_url)}" alt=""></span>` : `<span class="av">${esc((r.name || r.wanted_name || r.email || '?').trim().charAt(0))}</span>`;
@@ -148,13 +153,44 @@ $('#reload').onclick = () => load().then(() => toast('✓')).catch(fail);
 $('#outBtn').onclick = async () => { await sb.auth.signOut(); location.href = 'index.html'; };
 document.addEventListener('click', e => { const b = e.target.closest('[data-lang]'); if (!b) return; if (cur) readAcc(); U.setLang(b.dataset.lang); if (me && !$('#app').hidden) { render(); go(); if (cur) rAcc(); } });
 
+/* ---------- التحقق بخطوتين ---------- */
+function mfa() {
+  return new Promise(async done => {
+    try { const { data } = await sb.auth.mfa.getAuthenticatorAssuranceLevel(); if (data && data.currentLevel === 'aal2') return done(true); } catch (e) {}
+    let fid = null, setup = false;
+    try {
+      const { data: fl, error } = await sb.auth.mfa.listFactors(); if (error) throw error;
+      const ver = (fl.totp || []).find(f => f.status === 'verified');
+      if (ver) fid = ver.id;
+      else {
+        for (const f of (fl.all || [])) if (f.status !== 'verified') await sb.auth.mfa.unenroll({ factorId: f.id });
+        const { data: en, error: e2 } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Creanas TV Admin' }); if (e2) throw e2;
+        fid = en.id; setup = true;
+        const img = new Image(); img.src = en.totp.qr_code; img.alt = 'QR'; img.style.width = '200px'; $('#mfaQr').replaceChildren(img);
+        $('#mfaSecret').textContent = en.totp.secret;
+      }
+    } catch (e) { fail(e); $('#naMsg').textContent = String(e.message || e); show('noauth'); return done(false); }
+    $('#mfaSetup').hidden = !setup;
+    $('#mfaTitle').textContent = t(setup ? 'mfaSetupT' : 'mfaT'); $('#mfaLead').textContent = t(setup ? 'mfaSetupL' : 'mfaL');
+    show('mfa'); setTimeout(() => $('#mfaCode').focus(), 50);
+    $('#mfaOut').onclick = async () => { await sb.auth.signOut(); location.href = 'index.html'; };
+    $('#fMfa').onsubmit = async e => {
+      e.preventDefault(); const b = e.submitter; if (b) b.disabled = true; const m = $('#mfaMsg');
+      try { const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: fid, code: $('#mfaCode').value.replace(/\D/g, '') }); if (error) throw error; done(true); }
+      catch (err) { m.textContent = t('mfaBad'); m.className = 'msg on err'; $('#mfaCode').select(); }
+      finally { if (b) b.disabled = false; }
+    };
+  });
+}
+
 (async () => {
   U.setLang(U.lang);
   const { data } = await sb.auth.getSession();
   me = data.session ? data.session.user : null;
   if (!me) { $('#naMsg').textContent = t('needLogin'); return show('noauth'); }
-  let ok = false; try { ok = await q(sb.rpc('is_admin')); } catch (e) {}
+  let ok = false; try { ok = await q(sb.rpc('admin_member')); } catch (e) {}
   if (!ok) { $('#naMsg').textContent = t('notAdmin', me.email); return show('noauth'); }
+  if (!(await mfa())) return;
   $('#who').textContent = me.email; show('app'); go();
   try { await load(); } catch (e) { toast(t('loadErr')); }
   setInterval(() => { if (!document.hidden && $('#dAcc').hidden) load().catch(() => {}); }, 30000);

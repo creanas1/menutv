@@ -658,6 +658,63 @@ $$;
 revoke all on function public.page_public(uuid) from public;
 grant execute on function public.page_public(uuid) to anon, authenticated;
 
+-- =====================================================================
+-- Creanas TV — الإصدار 7: تقوية الأمان
+-- =====================================================================
+-- 1) المدير: أوامر المدير تحتاج التحقق بخطوتين (aal2)
+create or replace function public.admin_member() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from public.admins where user_id = auth.uid())
+$$;
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from public.admins where user_id = auth.uid())
+     and coalesce(auth.jwt()->>'aal', 'aal1') = 'aal2'
+$$;
+revoke all on function public.admin_member() from public;
+grant execute on function public.admin_member() to authenticated;
+
+-- 2) محاولات الربط: 10 محاولات كل 10 دقائق لكل حساب
+create table if not exists public.pair_attempts(
+  user_id uuid not null,
+  at timestamptz not null default now()
+);
+create index if not exists pair_attempts_idx on public.pair_attempts(user_id, at);
+alter table public.pair_attempts enable row level security;   -- لا سياسات = لا وصول مباشر
+
+create or replace function public.pair_claim(p_code text, p_name text, p_layout text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare r uuid := public.my_restaurant(); sid uuid; o int; lim int;
+begin
+  if r is null then raise exception 'no_restaurant'; end if;
+  delete from public.pair_attempts where at < now() - interval '1 day';
+  if (select count(*) from public.pair_attempts where user_id = auth.uid() and at > now() - interval '10 minutes') >= 10 then
+    raise exception 'too_many';
+  end if;
+  insert into public.pair_attempts(user_id) values (auth.uid());
+  select coalesce(x.max_screens, s.default_max_screens) into lim from public.restaurants x, public.app_settings s where x.id = r and s.id = 1;
+  if lim is not null and (select count(*) from public.screens where restaurant_id = r) >= lim then raise exception 'screen_limit'; end if;
+  perform 1 from public.pairings
+    where code = p_code and screen_id is null and created_at > now() - interval '15 minutes' for update;
+  if not found then return null; end if;          -- رمز خاطئ: تُحسب المحاولة ولا يُلغى تسجيلها
+  select coalesce(max(ord) + 1, 0) into o from public.screens where restaurant_id = r;
+  insert into public.screens(restaurant_id, name, layout, ord)
+    values (r, coalesce(nullif(trim(p_name), ''), 'Screen ' || (o + 1)), coalesce(nullif(p_layout, ''), 'split'), o)
+    returning id into sid;
+  update public.pairings set screen_id = sid where code = p_code;
+  delete from public.pair_attempts where user_id = auth.uid();
+  return sid;
+end $$;
+
+-- 3) مخزن الملفات: الأنواع المسموحة وحد 50 ميغا
+update storage.buckets
+   set file_size_limit = 52428800,
+       allowed_mime_types = array['image/png','image/jpeg','image/webp','image/gif','image/bmp',
+                                  'video/mp4','video/webm',
+                                  'audio/mpeg','audio/mp3','audio/wav','audio/x-wav','audio/ogg','audio/webm','audio/aac','audio/mp4',
+                                  'text/html']
+ where id = 'media';
+
 -- ---------- أول مدير ----------
 -- بعد أن تنشئ حسابك في التطبيق، ضع بريدك هنا وشغّل السطرين:
 -- insert into public.admins(user_id) select id from auth.users where email = 'YOUR@EMAIL.COM' on conflict do nothing;

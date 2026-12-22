@@ -118,3 +118,9 @@
 .tvbg img.on{opacity:1}
 .tv>.tvbody{z-index:1}
 .hasbg .tvh{background:linear-gradient(to bottom,rgb(0 0 0/.18),transparent)}
+.pmark{width:300px}
+.tvload{position:fixed;inset:0;background:#0f3d3e;z-index:20;display:grid;place-content:center;justify-items:center;gap:40px;color:#fff}
+.tvload img{width:min(34vw,420px);height:auto;animation:breathe 1.6s ease-in-out infinite}
+.tvload i{display:block;width:min(22vw,260px);height:5px;border-radius:6px;background:linear-gradient(90deg,transparent,#fff,transparent) 0 0/50% 100% no-repeat,rgb(255 255 255/.15);animation:slidebar2 1.2s linear infinite}
+@keyframes breathe{50%{opacity:.55}}
+@keyframes slidebar2{from{background-position:-130px 0,0 0}to{background-position:390px 0,0 0}}

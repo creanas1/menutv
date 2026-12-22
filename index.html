@@ -2,6 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; font-src 'self' https: data:; connect-src 'self' https: wss:; frame-src 'self' https: blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Creanas TV</title>
 <meta name="theme-color" content="#f5f5f3">
@@ -16,7 +18,7 @@
 </head>
 <body>
 
-<div class="boot" id="boot"><img src="mark.png" width="72" alt="Creanas TV"></div>
+<div class="boot" id="boot"><div class="bootin"><img src="logo.png" alt="Creanas TV"><i></i></div></div>
 
 <!-- ========== الدخول ========== -->
 <section class="auth" id="auth" hidden>
@@ -27,13 +29,13 @@
     <div class="msg" id="aMsg" role="status"></div>
     <form id="fLogin">
       <label class="f"><span data-i="email"></span><input id="lgEmail" type="email" autocomplete="email" required></label>
-      <label class="f"><span data-i="password"></span><span class="pw"><input id="lgPass" type="password" autocomplete="current-password" required minlength="6"><button type="button" data-eye="lgPass" data-i="show"></button></span></label>
+      <label class="f"><span data-i="password"></span><span class="pw"><input id="lgPass" type="password" autocomplete="current-password" required><button type="button" data-eye="lgPass" data-i="show"></button></span></label>
       <button class="btn pri" type="submit" data-i="login"></button>
     </form>
     <form id="fSignup" hidden>
       <label class="f"><span data-i="restName"></span><input id="suName" required></label>
       <label class="f"><span data-i="email"></span><input id="suEmail" type="email" autocomplete="email" required></label>
-      <label class="f"><span data-i="password6"></span><span class="pw"><input id="suPass" type="password" autocomplete="new-password" required minlength="6"><button type="button" data-eye="suPass" data-i="show"></button></span></label>
+      <label class="f"><span data-i="password8"></span><span class="pw"><input id="suPass" type="password" autocomplete="new-password" required minlength="8"><button type="button" data-eye="suPass" data-i="show"></button></span></label>
       <button class="btn pri" type="submit" data-i="createAcc"></button>
     </form>
     <form id="fForgot" hidden>
@@ -41,7 +43,7 @@
       <button class="btn pri" type="submit" data-i="sendReset"></button>
     </form>
     <form id="fReset" hidden>
-      <label class="f"><span data-i="newPass"></span><span class="pw"><input id="rsPass" type="password" autocomplete="new-password" required minlength="6"><button type="button" data-eye="rsPass" data-i="show"></button></span></label>
+      <label class="f"><span data-i="password8"></span><span class="pw"><input id="rsPass" type="password" autocomplete="new-password" required minlength="8"><button type="button" data-eye="rsPass" data-i="show"></button></span></label>
       <button class="btn pri" type="submit" data-i="savePass"></button>
     </form>
     <div class="links" id="aLinks"></div>
@@ -272,9 +274,9 @@
             <div class="card"><h3 data-i="account"></h3><p class="sub" id="accEmail"></p>
               <div class="fields">
                 <div><span class="f" data-i="uiLang"></span><div class="langs mt" style="max-width:240px;margin-top:6px"><button type="button" data-lang="ar">العربية</button><button type="button" data-lang="fr">Français</button></div></div>
-                <form id="fPw" class="fields" style="gap:8px"><label class="f"><span data-i="newPass"></span><span class="pw"><input id="pwNew" type="password" autocomplete="new-password" minlength="6" required><button type="button" data-eye="pwNew" data-i="show"></button></span></label><button class="btn" type="submit" data-i="changePass" style="justify-self:start"></button></form>
+                <form id="fPw" class="fields" style="gap:8px"><label class="f"><span data-i="password8"></span><span class="pw"><input id="pwNew" type="password" autocomplete="new-password" minlength="8" required><button type="button" data-eye="pwNew" data-i="show"></button></span></label><button class="btn" type="submit" data-i="changePass" style="justify-self:start"></button></form>
               </div>
-              <div class="acts mt"><button class="btn dangerb" type="button" data-act="logout" data-ic="out"><span data-i="logout"></span></button></div>
+              <div class="acts mt"><button class="btn dangerb" type="button" data-act="logout" data-ic="out"><span data-i="logout"></span></button><button class="btn ghost" type="button" data-act="logoutall" data-i="logoutAll"></button></div>
             </div>
             <div class="card"><h3 data-i="plan"></h3><div class="slist" id="planInfo"></div></div>
           </div>

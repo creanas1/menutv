@@ -35,6 +35,10 @@ function errMsg(e) {
   if (/no_restaurant/.test(m)) return t('eNoRest');
   if (/screen_limit/.test(m)) return t('eLimit', LIMIT());
   if (/invalid_code/.test(m)) return t('eCode');
+  if (/too_many/.test(m)) return t('eTooMany');
+  if (/captcha/i.test(m)) return t('eCaptcha');
+  if (/weak|Password should|password.*(characters|contain)/i.test(m)) return t('ePassRule');
+  if (/rate limit|too many requests/i.test(m)) return t('eRate');
   if (/Invalid login credentials/i.test(m)) return t('eLogin');
   if (/Email not confirmed/i.test(m)) return t('eConfirm');
   if (/already registered/i.test(m)) return t('eExists');
@@ -62,6 +66,21 @@ function relang() {
   if (R && !$('#panel').hidden) { rPanel(); go(view, true); }
 }
 
+/* ---------- قواعد كلمة المرور وحماية الروبوتات ---------- */
+const strong = p => p.length >= 8 && /[A-Za-z]/.test(p) && /\d/.test(p);
+const CAP = { key: CFG.TURNSTILE_SITE_KEY || '', tokens: {}, ids: {} };
+function capInit() {
+  if (!CAP.key) return;
+  const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true;
+  s.onload = () => ['login', 'signup', 'forgot'].forEach(f => {
+    const box = document.createElement('div'); box.className = 'cap'; const form = $('#f' + f[0].toUpperCase() + f.slice(1)); form.insertBefore(box, form.querySelector('button[type=submit]'));
+    CAP.ids[f] = turnstile.render(box, { sitekey: CAP.key, language: U.lang, callback: tk => CAP.tokens[f] = tk, 'expired-callback': () => CAP.tokens[f] = null });
+  });
+  document.head.append(s);
+}
+function capTok(f) { if (!CAP.key) return {}; const tk = CAP.tokens[f]; if (!tk) throw new Error('captcha'); return { captchaToken: tk }; }
+function capReset(f) { if (CAP.key && window.turnstile && CAP.ids[f] != null) { CAP.tokens[f] = null; try { turnstile.reset(CAP.ids[f]); } catch (e) {} } }
+
 /* ---------- الدخول ---------- */
 let SIGNUP_OPEN = true;
 function aView(v) {
@@ -76,19 +95,21 @@ function aMsg(x, ok) { const m = $('#aMsg'); m.textContent = x; m.className = 'm
 $('#aLinks').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) aView(b.dataset.view); });
 async function busyBtn(form, fn) { const b = form.querySelector('button[type=submit]'); b.disabled = true; try { await fn(); } finally { b.disabled = false; } }
 $('#fLogin').addEventListener('submit', e => { e.preventDefault(); busyBtn(e.target, async () => {
-  try { await q(sb.auth.signInWithPassword({ email: $('#lgEmail').value.trim(), password: $('#lgPass').value })); } catch (err) { aMsg(errMsg(err)); }
+  try { await q(sb.auth.signInWithPassword({ email: $('#lgEmail').value.trim(), password: $('#lgPass').value, options: capTok('login') })); } catch (err) { aMsg(errMsg(err)); capReset('login'); }
 }); });
 $('#fSignup').addEventListener('submit', e => { e.preventDefault(); busyBtn(e.target, async () => {
   try {
-    const d = await q(sb.auth.signUp({ email: $('#suEmail').value.trim(), password: $('#suPass').value, options: { data: { restaurant_name: $('#suName').value.trim() }, emailRedirectTo: BASE + 'index.html' } }));
+    if (!strong($('#suPass').value)) return aMsg(t('ePassRule'));
+    const d = await q(sb.auth.signUp({ email: $('#suEmail').value.trim(), password: $('#suPass').value, options: { data: { restaurant_name: $('#suName').value.trim() }, emailRedirectTo: BASE + 'index.html', ...capTok('signup') } }));
     if (!d.session) { aView('login'); aMsg(t('checkMail'), true); }
-  } catch (err) { aMsg(errMsg(err)); }
+  } catch (err) { aMsg(errMsg(err)); capReset('signup'); }
 }); });
 $('#fForgot').addEventListener('submit', e => { e.preventDefault(); busyBtn(e.target, async () => {
-  try { await q(sb.auth.resetPasswordForEmail($('#fgEmail').value.trim(), { redirectTo: BASE + 'index.html' })); aMsg(t('resetSent'), true); } catch (err) { aMsg(errMsg(err)); }
+  try { await q(sb.auth.resetPasswordForEmail($('#fgEmail').value.trim(), { redirectTo: BASE + 'index.html', ...capTok('forgot') })); aMsg(t('resetSent'), true); } catch (err) { aMsg(errMsg(err)); }
+  capReset('forgot');
 }); });
 $('#fReset').addEventListener('submit', e => { e.preventDefault(); busyBtn(e.target, async () => {
-  try { await q(sb.auth.updateUser({ password: $('#rsPass').value })); recovering = false; toast(t('passChanged')); start(); } catch (err) { aMsg(errMsg(err)); }
+  try { if (!strong($('#rsPass').value)) return aMsg(t('ePassRule')); await q(sb.auth.updateUser({ password: $('#rsPass').value })); recovering = false; toast(t('passChanged')); start(); } catch (err) { aMsg(errMsg(err)); }
 }); });
 
 sb.auth.onAuthStateChange((ev, session) => {
@@ -120,7 +141,7 @@ async function enter() {
     return show('wait');
   }
   await load(); show('panel'); $('#accEmail').textContent = t('connectedAs', user.email);
-  sb.rpc('is_admin').then(({ data }) => { IS_ADMIN = !!data; $('#adminLink').hidden = !IS_ADMIN; });
+  sb.rpc('admin_member').then(({ data }) => { IS_ADMIN = !!data; $('#adminLink').hidden = !IS_ADMIN; });
   route();
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-wait]'); if (!b) return; if (b.dataset.wait === 'out') sb.auth.signOut(); else start(); });
@@ -363,6 +384,7 @@ document.addEventListener('click', async e => {
   if (a === 'bgrm') { bgW.images.splice(Number(b.dataset.i), 1); bgLive(); return; }
   if (a === 'preview') { pvPage = null; rPv(); openPv(); return; }
   if (a === 'logout') { await sb.auth.signOut(); return; }
+  if (a === 'logoutall') { if (!armed(b)) return; await sb.auth.signOut({ scope: 'global' }); return; }
   if (a === 'gosc') return nav('screens');
   if (a === 'golive') return nav('live');
   if (a === 'gotick') return nav('ticker');
@@ -437,7 +459,7 @@ $('#fOff').addEventListener('submit', async e => { e.preventDefault(); const btn
 });
 $('#fLink').addEventListener('submit', async e => { e.preventDefault(); const code = $('#lCode').value.replace(/\D/g, '');
   if (code.length !== 6) return toast(t('code6'));
-  const ok = await act(() => q(sb.rpc('pair_claim', { p_code: code, p_name: $('#lName').value.trim(), p_layout: $('#lLay').value })), t('linked'));
+  const ok = await act(async () => { const sid = await q(sb.rpc('pair_claim', { p_code: code, p_name: $('#lName').value.trim(), p_layout: $('#lLay').value })); if (!sid) throw new Error('invalid_code'); }, t('linked'));
   if (ok) $('#fLink').reset();
 });
 /* ضغط الصور والأصوات المضمّنة داخل HTML: تُرفع كملفات مستقلة وتُستبدل بروابطها */
@@ -511,7 +533,7 @@ $('#fCfg').addEventListener('submit', async e => { e.preventDefault(); const btn
   } catch (err) { toast(errMsg(err)); }
   finally { btn.disabled = false; }
 });
-$('#fPw').addEventListener('submit', e => { e.preventDefault(); busyBtn(e.target, async () => { if (await run(() => q(sb.auth.updateUser({ password: $('#pwNew').value })), t('passChanged'))) $('#fPw').reset(); }); });
+$('#fPw').addEventListener('submit', e => { e.preventDefault(); busyBtn(e.target, async () => { if (!strong($('#pwNew').value)) return toast(t('ePassRule')); if (await run(() => q(sb.auth.updateUser({ password: $('#pwNew').value })), t('passChanged'))) $('#fPw').reset(); }); });
 
 /* ---------- شريط الرسائل ---------- */
 const TKD = { enabled: true, messages: [], label: '', mode: 'scroll', dir: 'rtl', speed: 'normal', pos: 'bottom', size: 'm', bg: '', fg: '', over_html: true, sep: '•' };
@@ -648,6 +670,6 @@ async function demo() {
 /* ---------- البدء ---------- */
 document.addEventListener('visibilitychange', () => { if (!document.hidden && R && !$('#panel').hidden) load().catch(() => {}); });
 setInterval(() => { if (R && !document.hidden && !$('#panel').hidden) load().catch(() => {}); }, 60000);
-U.setLang(U.lang); buildStatic(); placePv('#pvSlotHome');
+U.setLang(U.lang); buildStatic(); placePv('#pvSlotHome'); capInit();
 sb.auth.getSession().then(({ data }) => { if (!user) { user = data.session ? data.session.user : null; start(); } });
 }

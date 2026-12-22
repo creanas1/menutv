@@ -141,5 +141,11 @@ UI.dict({
   copyLink: ['نسخ الرابط', 'Copier le lien'], openLink: ['افتح الرابط', 'Ouvrir le lien'], newLink: ['رابط جديد (يوقف القديم)', 'Nouveau lien (désactive l’ancien)'],
   linkCopied: ['نُسخ الرابط', 'Lien copié'], linkRenewed: ['تم إنشاء رابط جديد. الرابط القديم لم يعد يعمل.', 'Nouveau lien créé ; l’ancien ne fonctionne plus.'],
   needMigration: ['شغّل تحديث قاعدة البيانات (migration-v6) أولاً لتفعيل الروابط.', 'Exécutez d’abord la mise à jour de la base (migration-v6).'],
+  password8: ['كلمة المرور (8 أحرف على الأقل، فيها حروف وأرقام)', 'Mot de passe (8 caractères min., lettres et chiffres)'],
+  ePassRule: ['كلمة المرور يجب أن تكون 8 أحرف على الأقل وفيها حروف لاتينية وأرقام.', 'Le mot de passe doit faire 8 caractères min. avec lettres et chiffres.'],
+  eTooMany: ['محاولات كثيرة. انتظر 10 دقائق ثم أعد المحاولة.', 'Trop de tentatives. Réessayez dans 10 minutes.'],
+  eCaptcha: ['أكمل التحقق «لست روبوتاً» أولاً.', 'Validez d’abord la vérification anti-robot.'],
+  eRate: ['طلبات كثيرة في وقت قصير. انتظر قليلاً ثم أعد المحاولة.', 'Trop de demandes. Patientez un peu.'],
+  logoutAll: ['الخروج من كل الأجهزة', 'Déconnecter tous les appareils'],
   plan: ['الاشتراك', 'Abonnement'], expires: ['ينتهي في', 'Expire le'], noExpiry: ['بدون تاريخ انتهاء', 'Sans échéance']
 });

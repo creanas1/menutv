@@ -2,6 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; font-src 'self' https: data:; connect-src 'self' https: wss:; frame-src 'self' https: blob: data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Creanas TV</title>
 <meta name="theme-color" content="#0f3d3e">
@@ -26,7 +28,7 @@ body.ctl .tvctl{opacity:1;pointer-events:auto}
 </style>
 </head>
 <body>
-<div class="stage" id="stage"><div class="tv th-night" id="tv"><div class="tvmsg">جارٍ التحميل…</div></div></div>
+<div class="stage" id="stage"><div class="tv th-night" id="tv"><div class="tvload"><img src="logo-white.png" alt="Creanas TV"><i></i></div></div></div>
 <div class="tvctl"><button id="fsBtn" type="button">ملء الشاشة · Plein écran</button><button id="unBtn" type="button">إعادة الربط · Réassocier</button></div>
 <div class="snd" id="snd">اضغط OK لتشغيل الصوت · Appuyez sur OK pour le son</div>
 <div class="net" id="net">لا يوجد اتصال · Hors ligne — dernière version affichée</div>
@@ -97,7 +99,7 @@ function pairHTML() {
   const q = pair.show_qr === false ? '' : M.qrSvg(PANEL + '#link-' + pair.code);
   root.className = 'tv th-night';
   root.dir = 'rtl';
-  root.innerHTML = `<div class="pair"><img class="pmark" src="mark-white.png" alt="Creanas TV"><h1>اربط هذه الشاشة<span>Associez cet écran</span></h1><div class="prow"><div class="pcode"><p>اكتب هذا الرمز في لوحة التحكم ← الشاشات<span>Saisissez ce code dans Écrans</span></p><div class="code">${pair.code.split('').map(d => `<b>${d}</b>`).join('')}</div></div>${q ? `<div class="pqr">${q}<span>أو امسح بهاتفك · ou scannez</span></div>` : ''}</div><small>يتجدد الرمز كل 15 دقيقة · Le code change toutes les 15 min</small></div>`;
+  root.innerHTML = `<div class="pair"><img class="pmark" src="logo-white.png" alt="Creanas TV"><h1>اربط هذه الشاشة<span>Associez cet écran</span></h1><div class="prow"><div class="pcode"><p>اكتب هذا الرمز في لوحة التحكم ← الشاشات<span>Saisissez ce code dans Écrans</span></p><div class="code">${pair.code.split('').map(d => `<b>${d}</b>`).join('')}</div></div>${q ? `<div class="pqr">${q}<span>أو امسح بهاتفك · ou scannez</span></div>` : ''}</div><small>يتجدد الرمز كل 15 دقيقة · Le code change toutes les 15 min</small></div>`;
   root.dataset.rot = ''; if (root._fit) root._fit();
 }
 async function startPair() {
