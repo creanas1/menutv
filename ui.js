@@ -27,6 +27,8 @@
     check: '<path d="m5 12 5 5 9-10"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     img: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
     globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/>',
+    video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/>',
     megaphone: '<path d="M3 11v3a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6a8 8 0 0 1 0 12"/>'
   };
   const I = (n, cls) => `<svg class="i${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
@@ -42,6 +44,7 @@
     ['portrait', 'الشاشة العمودية', 'Écran vertical', 'تدوير الشاشة واتجاهها', 'Orientation et rotation de l’écran'],
     ['hours', 'ساعات العمل', 'Horaires', '«مغلق الآن» خارج الساعات', '« Fermé » hors horaires'],
     ['qr', 'رمز QR للزبائن', 'QR client', 'رمز QR على شاشة المينيو', 'QR code sur l’écran menu'],
+    ['bg', 'خلفية الشاشة', 'Fond d’écran', 'خلفية بالصور أو الفيديو خلف المينيو', 'Fond image ou vidéo derrière le menu'],
     ['demo', 'المينيو التجريبي', 'Menu de démo', 'زر إضافة مينيو تجريبي', 'Bouton menu de démonstration']
   ];
   const feats = (...layers) => { const o = {}; FEATURES.forEach(f => o[f[0]] = true); layers.forEach(l => Object.entries(l || {}).forEach(([k, v]) => { if (typeof v === 'boolean') o[k] = v; })); return o; };

@@ -111,3 +111,10 @@
 .pair h1 span,.pcode p span{display:block;font-size:.55em;font-weight:500;opacity:.7;margin-top:8px;direction:ltr}
 .pair .pcode p span{font-size:30px}
 .pair .pcode p{text-align:center}
+/* خلفية الشاشة */
+.tvbg{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;transition:opacity .4s}
+.tvbg img,.tvbg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(var(--blur,0));transform:scale(1.06)}
+.tvbg img{opacity:0;transition:opacity 1.2s ease}
+.tvbg img.on{opacity:1}
+.tv>.tvbody{z-index:1}
+.hasbg .tvh{background:linear-gradient(to bottom,rgb(0 0 0/.18),transparent)}

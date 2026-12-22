@@ -84,8 +84,10 @@
       <a href="#/pages" data-v="pages" data-f="html" data-ic="code"><span data-i="vPages"></span></a>
       <h6 data-i="gScreen"></h6>
       <a href="#/screens" data-v="screens" data-ic="tv"><span data-i="vScreens"></span><span class="cnt" id="navOn" hidden></span></a>
+      <a href="#/background" data-v="background" data-f="bg" data-ic="img"><span data-i="vBackground"></span></a>
       <a href="#/ticker" data-v="ticker" data-f="ticker" data-ic="ticker"><span data-i="vTicker"></span></a>
       <a href="#/live" data-v="live" data-f="live" data-ic="bell"><span data-i="vLive"></span></a>
+      <a href="tv.html" target="_blank" rel="noopener" id="navTv" data-ic="ext"><span data-i="openDisplay"></span></a>
       <h6 data-i="gAccount"></h6>
       <a href="#/settings" data-v="settings" data-ic="gear"><span data-i="vSettings"></span></a>
       <a href="admin.html" id="adminLink" data-ic="shield" hidden><span data-i="adminPanel"></span></a>
@@ -102,7 +104,7 @@
       <button class="burger" type="button" id="burger" data-ia="openNav" data-ic="menu"></button>
       <h1 id="vTitle"></h1>
       <button class="btn" type="button" data-act="preview" data-ic="eye"><span data-i="preview"></span></button>
-      <button class="btn pri" type="button" data-act="pairtv" data-ic="tv"><span data-i="openTv"></span></button>
+      <button class="btn pri" type="button" data-act="pairtv" data-ic="tv"><span data-i="openDisplay"></span></button>
     </header>
 
     <main class="page">
@@ -151,15 +153,47 @@
           <ol class="steps"><li id="step1"></li><li data-i="step2"></li><li data-i="step3"></li></ol>
           <div class="pairf">
             <div class="row3">
-              <label class="f"><span data-i="tvCode"></span><input id="lCode" class="codein" inputmode="numeric" maxlength="7" required placeholder="000000" autocomplete="off"></label>
+              <label class="f"><span data-i="tvCode"></span><span class="codewrap"><input id="lCode" class="codein" inputmode="numeric" maxlength="7" required placeholder="000000" autocomplete="off"><button type="button" class="btn icon" data-act="scanqr" data-ia="scanQr" data-ic="scan"></button></span></label>
               <label class="f"><span data-i="scrName"></span><input id="lName" data-ip="scrNamePh"></label>
               <label class="f"><span data-i="shows"></span><select id="lLay"></select></label>
             </div>
             <button class="btn pri" type="submit" id="lBtn" data-ic="link"><span data-i="linkBtn"></span></button>
           </div>
-          <p class="limit mt" id="limitTxt"></p>
+          <div class="acts mt"><button type="button" class="btn" data-act="scanqr" data-ic="scan"><span data-i="scanQr"></span></button><button type="button" class="btn" data-act="pairtv" data-ic="ext"><span data-i="openDisplay"></span></button><span class="sp" style="flex:1"></span><p class="limit" id="limitTxt" style="margin:0"></p></div>
         </form>
         <div class="grid3 mt" id="scList"></div>
+      </section>
+
+      <!-- خلفية الشاشة -->
+      <section class="view" id="v-background">
+        <div class="split2">
+          <form class="card" id="fBg">
+            <h3 data-i="vBackground"></h3><p class="sub" data-i="bgLead"></p>
+            <div class="fields">
+              <div class="seg3" role="group" id="bgMode">
+                <button type="button" data-mode="none" data-ic="x"><span data-i="bgNone"></span></button>
+                <button type="button" data-mode="image" data-ic="img"><span data-i="bgImages"></span></button>
+                <button type="button" data-mode="video" data-ic="video"><span data-i="bgVideo"></span></button>
+              </div>
+              <div id="bgImgBox" class="fields">
+                <label class="f"><span data-i="bgAddImgs"></span><input id="bgImgs" type="file" accept="image/*" multiple><small data-i="bgImgsHint"></small></label>
+                <div class="thumbs" id="bgThumbs"></div>
+                <label class="f"><span data-i="bgEvery"></span><select id="bgSec"><option value="5">5 s</option><option value="8">8 s</option><option value="12">12 s</option><option value="20">20 s</option><option value="30">30 s</option></select></label>
+              </div>
+              <div id="bgVidBox" class="fields">
+                <label class="f"><span data-i="bgVidFile"></span><input id="bgVid" type="file" accept="video/mp4,video/webm"><small data-i="bgVidHint"></small></label>
+                <p class="note" id="bgVidNow"></p>
+              </div>
+              <div id="bgFx" class="fields">
+                <label class="f"><span><span data-i="bgOpacity"></span> · <b id="bgOpV"></b></span><input id="bgOp" type="range" min="5" max="100" step="5"></label>
+                <label class="f"><span><span data-i="bgBlur"></span> · <b id="bgBlV"></b></span><input id="bgBl" type="range" min="0" max="30" step="1"></label>
+                <p class="note" data-i="bgFxHint"></p>
+              </div>
+            </div>
+            <div class="acts mt"><button class="btn pri" type="submit" id="bgSave" data-i="saveBg"></button><button class="btn ghost" type="button" id="bgReset" data-i="undo"></button></div>
+          </form>
+          <div class="card sticky"><div id="pvSlotBg"></div></div>
+        </div>
       </section>
 
       <!-- شريط الرسائل -->
@@ -257,6 +291,20 @@
   <p class="hint" data-i="pvHint"></p>
 </div>
 <div class="modal" id="pvModal" hidden><div class="box"><div class="acts" style="justify-content:flex-end;margin-bottom:6px"><button class="btn ghost icon" type="button" data-close-pv data-ia="close" data-ic="x"></button></div><div id="pvSlotModal"></div></div></div>
+
+<div class="modal" id="scanModal" hidden><div class="box scanbox">
+  <div class="acts" style="justify-content:space-between;margin-bottom:10px"><h3 data-i="scanQr"></h3><button class="btn ghost icon" type="button" data-close-scan data-ia="close" data-ic="x"></button></div>
+  <div class="scanview"><video id="scanVid" playsinline muted></video><span class="scanframe"></span></div>
+  <p class="hint" id="scanMsg" data-i="scanHint"></p>
+</div></div>
+
+<div class="modal" id="shareModal" hidden><div class="box scanbox">
+  <div class="acts" style="justify-content:space-between;margin-bottom:6px"><h3 id="shTitle"></h3><button class="btn ghost icon" type="button" data-close-share data-ia="close" data-ic="x"></button></div>
+  <p class="note" data-i="shareLead" style="margin-bottom:12px"></p>
+  <div class="shqr" id="shQr"></div>
+  <div class="codewrap mt"><input id="shUrl" readonly dir="ltr" aria-label="URL"><button type="button" class="btn icon" data-act="shcopy" data-ia="copyLink" data-ic="link"></button></div>
+  <div class="acts mt"><button type="button" class="btn pri" data-act="shcopy" data-ic="link"><span data-i="copyLink"></span></button><button type="button" class="btn" data-act="shopen" data-ic="ext"><span data-i="openLink"></span></button><span class="sp" style="flex:1"></span><button type="button" class="btn ghost dangerb sm" data-act="shnew" data-i="newLink"></button></div>
+</div></div>
 
 <!-- ========== الأدراج ========== -->
 <div class="drawer" id="dCat" hidden><form class="dpanel" id="fCat">

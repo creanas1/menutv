@@ -74,7 +74,7 @@
     /* هيكل ثابت: المحتوى + شريط الرسائل + التنبيه، حتى لا تتوقف حركة الشريط عند كل تحديث */
     function parts() {
       let body = root.querySelector(':scope>.tvbody');
-      if (!body) { root.innerHTML = ''; body = document.createElement('div'); body.className = 'tvbody'; root.append(body); tbKey = ''; }
+      if (!body) { root.innerHTML = ''; body = document.createElement('div'); body.className = 'tvbody'; root.append(body); tbKey = ''; bgKey = ''; clearInterval(bgTimer); }
       return body;
     }
     function overlay() {
@@ -85,7 +85,31 @@
       } else if (ov) ov.remove();
     }
     /* ---------- شريط الرسائل ---------- */
-    let tbKey = '', tbTimer = null, tbAnim = null;
+    let tbKey = '', tbTimer = null, tbAnim = null, bgKey = '', bgTimer = null;
+    /* خلفية الشاشة: صور تتناوب أو فيديو يدور، مع الشفافية والضبابية */
+    function background(kind) {
+      const c = (D && D.restaurant && D.restaurant.bg_cfg) || {}, imgs = (c.images || []).filter(imgOk);
+      const vid = /^https:\/\//.test(c.video || '') ? c.video : '';
+      const show = F('bg') && kind !== 'html' && kind !== 'off' && ((c.mode === 'image' && imgs.length) || (c.mode === 'video' && vid));
+      const op = Math.min(100, Math.max(0, Number(c.opacity ?? 60))) / 100, bl = Math.min(40, Math.max(0, Number(c.blur ?? 0)));
+      const key = show ? JSON.stringify([c.mode, imgs, vid, Number(c.seconds) || 8]) : 'off';
+      let el = root.querySelector(':scope>.tvbg');
+      if (key !== bgKey || (show && !el)) {
+        bgKey = key; clearInterval(bgTimer); if (el) el.remove(); el = null;
+        if (show) {
+          el = document.createElement('div'); el.className = 'tvbg';
+          if (c.mode === 'video') el.innerHTML = `<video src="${esc(vid)}" autoplay muted loop playsinline preload="auto"></video>`;
+          else {
+            el.innerHTML = imgs.map((u, i) => `<img src="${esc(u)}" alt=""${i ? '' : ' class="on"'}>`).join('');
+            if (imgs.length > 1) { let i = 0; bgTimer = setInterval(() => { const a = el.querySelectorAll('img'); if (!a.length) return; a[i % a.length].classList.remove('on'); i++; a[i % a.length].classList.add('on'); }, Math.max(3, Number(c.seconds) || 8) * 1000); }
+          }
+          root.insertBefore(el, root.firstChild);
+          const v = el.querySelector('video'); if (v) { v.muted = true; const pp = v.play(); if (pp && pp.catch) pp.catch(() => {}); }
+        }
+      }
+      if (el) { el.style.opacity = op; el.style.setProperty('--blur', bl + 'px'); }
+      root.classList.toggle('hasbg', !!el);
+    }
     const TDEF = { enabled: true, messages: [], label: '', mode: 'scroll', dir: 'rtl', speed: 'normal', pos: 'bottom', size: 'm', bg: '', fg: '', over_html: true, sep: '•' };
     function tcfg() {
       const r = D.restaurant, c = Object.assign({}, TDEF, r.ticker_cfg || {});
@@ -124,7 +148,7 @@
       const cls = 'tv th-' + (['night', 'saffron', 'tomato'].includes(D.restaurant.theme) ? D.restaurant.theme : 'night') + (portrait() ? ' portrait' : '');
       const rot = (D.screen.orientation === 'rot90' || D.screen.orientation === 'rot270') && !opt.noRotate ? D.screen.orientation : '';
       root.dir = D.restaurant.screen_lang === 'fr' ? 'ltr' : 'rtl';
-      if (root.className !== cls || (root.dataset.rot || '') !== rot) { root.className = cls; root.dataset.rot = rot; if (root._fit) root._fit(); if (opt.onShape) opt.onShape(portrait()); }
+      const hb = root.classList.contains('hasbg'); if (root.className.replace(' hasbg', '') !== cls || (root.dataset.rot || '') !== rot) { root.className = cls + (hb ? ' hasbg' : ''); root.dataset.rot = rot; if (root._fit) root._fit(); if (opt.onShape) opt.onShape(portrait()); }
     }
     /* سكربت صغير يُحقن في صفحة HTML ليشغّل الصوت والفيديو تلقائياً عند ظهورها */
     const AUTOPLAY = '<script>(function(){function go(){document.querySelectorAll("audio,video").forEach(function(m){try{m.muted=false;var p=m.play();if(p&&p.catch)p.catch(function(){})}catch(e){}})}'
@@ -136,21 +160,21 @@
       return m ? html.replace(m[0], m[0] + AUTOPLAY) : AUTOPLAY + html;
     }
     function render() {
-      if (!D || !D.screen || !D.restaurant) { root.className = 'tv th-night'; root.innerHTML = '<div class="tvmsg">—</div>'; frameKey = ''; tbKey = ''; return; }
+      if (!D || !D.screen || !D.restaurant) { root.className = 'tv th-night'; root.innerHTML = '<div class="tvmsg">—</div>'; frameKey = ''; tbKey = ''; bgKey = ''; clearInterval(bgTimer); return; }
       setShape();
       const r = D.restaurant, s = D.screen, P = portrait(), body = parts();
       if (r.status && r.status !== 'active') {
-        frameKey = ''; tbKey = ''; const tb = root.querySelector(':scope>.tbar'); if (tb) tb.remove();
+        frameKey = ''; tbKey = ''; const tb = root.querySelector(':scope>.tbar'); if (tb) tb.remove(); background('off');
         body.innerHTML = `<div class="closed">${logo(r, 'plg')}<h1>${esc(r.name || '')}</h1><p>${L(r.status === 'suspended' ? 'paused' : r.status === 'expired' ? 'expired' : 'pending')}</p></div>`;
         return overlay();
       }
       if (F('hours') && (s.open_from && s.open_to) && !inTime(s.open_from, s.open_to)) {
-        frameKey = ''; ticker('closed');
+        frameKey = ''; ticker('closed'); background('closed');
         body.innerHTML = `<div class="closed">${logo(r, 'plg')}<h1>${esc(r.name || '')}</h1><p>${L('closed')} ${esc(s.open_from)}</p></div>`;
         return overlay();
       }
       const st = step(), kind = st.kind || 'split';
-      ticker(kind);
+      ticker(kind); background(kind);
       if (kind === 'html') {
         const pgx = (D.pages || []).find(p => p.id === st.page_id);
         const key = pgx ? pgx.id + ':' + (pgx.updated_at || '') + ':' + (pgx.file_url || pgx.html.length) + ':' + si : 'none';

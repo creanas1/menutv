@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Creanas TV</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="icon.png" type="image/png">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:'IBM Plex Sans Arabic','Segoe UI',Tahoma,sans-serif}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}
+.msg{position:fixed;inset:0;display:grid;place-items:center;align-content:center;gap:18px;color:#f5f5f3;text-align:center;padding:24px;font-size:clamp(18px,3vw,34px)}
+.msg[hidden]{display:none}
+.msg img{width:clamp(70px,10vw,140px);opacity:.9}
+.ctl{position:fixed;top:12px;left:12px;z-index:5;display:flex;gap:8px;opacity:0;pointer-events:none;transition:opacity .4s}
+body.on .ctl{opacity:1;pointer-events:auto}
+.ctl button{font:600 15px inherit;font-family:inherit;background:rgb(255 255 255/.92);color:#111;border:0;border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
+.snd{position:fixed;inset:0;z-index:4;cursor:pointer}.snd span{position:absolute;bottom:10px;left:12px;font-size:15px;font-weight:600;background:rgb(0 0 0/.65);color:#fff;padding:8px 14px;border-radius:8px}
+.snd.off,.snd[hidden]{display:none}
+</style>
+</head>
+<body>
+<div class="msg" id="msg"><img src="mark-white.png" alt="Creanas TV"><span>جارٍ التحميل… · Chargement…</span></div>
+<div class="ctl"><button id="fsBtn" type="button">ملء الشاشة · Plein écran</button></div>
+<div class="snd" id="snd" hidden><span>اضغط على الشاشة لتشغيل الصوت · Touchez l’écran pour le son</span></div>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+/* Creanas TV — رابط ثابت لعرض صفحة HTML: view.html#p=<token> */
+{
+const CFG = window.MTV_CONFIG, $ = s => document.querySelector(s);
+const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+const AUTOPLAY = '<script>(function(){function go(){document.querySelectorAll("audio,video").forEach(function(m){try{m.muted=false;var p=m.play();if(p&&p.catch)p.catch(function(){})}catch(e){}})}'
+      + 'var A=window.AudioContext||window.webkitAudioContext;if(A){var O=A;var W=function(o){var c=new O(o);try{c.resume()}catch(e){}setTimeout(function(){try{c.resume()}catch(e){}},400);return c};W.prototype=O.prototype;window.AudioContext=W;window.webkitAudioContext=W}'
+      + 'document.addEventListener("DOMContentLoaded",go);window.addEventListener("load",function(){go();setTimeout(function(){go();try{["pointerdown","mousedown","touchstart","click","keydown"].forEach(function(t){document.body.dispatchEvent(new Event(t,{bubbles:true}))})}catch(e){}},600)})})();<\/script>';
+const inject = h => { const m = h.match(/<head[^>]*>/i); return m ? h.replace(m[0], m[0] + AUTOPLAY) : AUTOPLAY + h; };
+const tok = (location.hash.match(/p=([0-9a-f-]{36})/i) || location.search.match(/p=([0-9a-f-]{36})/i) || [])[1];
+const CK = 'ctv-view-' + tok;
+let key = '', html = '', timer = null;
+const MSG = {
+  none: 'هذا الرابط غير صالح أو حُذفت الصفحة · Lien invalide ou page supprimée',
+  suspended: 'العرض متوقف مؤقتاً · Affichage en pause', pending: 'الحساب بانتظار التفعيل · Compte en attente',
+  expired: 'انتهى الاشتراك · Abonnement expiré', off: 'هذه الخاصية غير مفعّلة · Fonction désactivée', net: 'تعذّر الاتصال · Connexion impossible…'
+};
+function msg(k) { const f = $('iframe'); if (f) f.remove(); key = ''; const m = $('#msg'); m.hidden = false; m.querySelector('span').textContent = MSG[k] || k; }
+function show(h) {
+  html = h; $('#msg').hidden = true;
+  const old = $('iframe'), f = document.createElement('iframe');
+  f.setAttribute('sandbox', 'allow-scripts'); f.setAttribute('allow', 'autoplay; fullscreen'); f.setAttribute('referrerpolicy', 'no-referrer'); f.title = 'menu';
+  f.srcdoc = inject(h); document.body.prepend(f); if (old) setTimeout(() => old.remove(), 300);
+}
+async function load() {
+  clearTimeout(timer);
+  try {
+    if (!tok) return msg('none');
+    const { data: d, error } = await sb.rpc('page_public', { p_token: tok });
+    if (error) throw error;
+    if (!d) { try { localStorage.removeItem(CK); } catch (e) {} return msg('none'); }
+    if (d.status !== 'active') msg(d.status);
+    else if (d.html_on === false) msg('off');
+    else {
+      document.title = d.name || 'Creanas TV';
+      const k = (d.updated_at || '') + ':' + (d.file_url || (d.html || '').length);
+      if (k !== key) {
+        let h = d.html;
+        if (d.file_url && !h) { const r = await fetch(d.file_url, { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); h = await r.text(); }
+        key = k; show(h);
+        try { localStorage.setItem(CK, JSON.stringify({ key: k, html: h })); } catch (e) {}
+      }
+    }
+  } catch (e) {
+    if (!key) { try { const c = JSON.parse(localStorage.getItem(CK) || 'null'); if (c && c.html) { key = c.key; show(c.html); } else msg('net'); } catch (x) { msg('net'); } }
+  }
+  timer = setTimeout(load, 20000);
+}
+/* الصوت يحتاج لمسة واحدة في أغلب المتصفحات */
+const snd = $('#snd');
+try { if (!(navigator.userActivation && navigator.userActivation.hasBeenActive)) snd.hidden = false; } catch (e) { snd.hidden = false; }
+function act() { if (!snd.hidden && !snd.classList.contains('off')) { snd.classList.add('off'); if (html) show(html); } }
+addEventListener('pointerdown', act); addEventListener('keydown', act);
+let hideT; addEventListener('pointermove', () => { document.body.classList.add('on'); clearTimeout(hideT); hideT = setTimeout(() => document.body.classList.remove('on'), 3500); });
+$('#fsBtn').onclick = () => { try { const r = document.documentElement, p = (r.requestFullscreen || r.webkitRequestFullscreen).call(r); if (p && p.catch) p.catch(() => {}); } catch (e) {} };
+async function wake() { try { if (navigator.wakeLock) await navigator.wakeLock.request('screen'); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { wake(); load(); } });
+wake(); load();
+}
+</script>
+</body>
+</html>

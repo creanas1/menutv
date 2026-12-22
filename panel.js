@@ -11,6 +11,7 @@ const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 
 let user = null, R = null, SET = {}, FE = U.feats(), IS_ADMIN = false;
 const st = { cats: [], items: [], offers: [], screens: [], pages: [] };
+let bgW = null, bgDraft = null, scanStream = null, scanLoop = 0;
 let editItem = null, editOff = null, editPage = null, scrOpen = null, cfgDirty = false, pvId = null, pvPage = null, tkDraft = null, recovering = false, view = 'home', aCur = 'login';
 
 /* ---------- نصوص تتغير مع اللغة ---------- */
@@ -163,16 +164,17 @@ async function upImg(file, max) {
 }
 
 /* ---------- التنقل ---------- */
-const VIEWS = ['home', 'menu', 'offers', 'pages', 'screens', 'ticker', 'live', 'settings'];
-const allowed = v => !((v === 'offers' && !FE.offers) || (v === 'pages' && !FE.html) || (v === 'ticker' && !FE.ticker) || (v === 'live' && !FE.ready && !FE.alerts));
+const VIEWS = ['home', 'menu', 'offers', 'pages', 'screens', 'background', 'ticker', 'live', 'settings'];
+const allowed = v => !((v === 'offers' && !FE.offers) || (v === 'pages' && !FE.html) || (v === 'ticker' && !FE.ticker) || (v === 'background' && !FE.bg) || (v === 'live' && !FE.ready && !FE.alerts));
 function go(v, quiet) {
   if (!VIEWS.includes(v) || !allowed(v)) v = 'home';
   view = v;
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   $$('#nav a[data-v]').forEach(a => { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   $('#vTitle').textContent = t('v' + v[0].toUpperCase() + v.slice(1));
-  placePv(v === 'ticker' ? '#pvSlotTick' : '#pvSlotHome');
+  placePv(v === 'ticker' ? '#pvSlotTick' : v === 'background' ? '#pvSlotBg' : '#pvSlotHome');
   if (v !== 'ticker' && tkDraft) { tkDraft = null; fillTick(); rPv(); }
+  if (v !== 'background' && bgDraft) { bgDraft = null; fillBg(); rPv(); }
   closeNav(); if (!quiet) window.scrollTo(0, 0);
 }
 function route() {
@@ -211,7 +213,7 @@ function rPv() {
   sel.hidden = !st.screens.length;
   let s = st.screens.find(x => x.id === pvId) || (st.screens.length ? null : { id: 'demo', name: 'demo', layout: kinds()[0], category_ids: [], playlist: [] });
   if (pvPage) s = { id: 'pg', name: 'page', layout: 'html', page_id: pvPage, category_ids: [], playlist: [], orientation: (s && s.orientation) || 'landscape' };
-  const rr = { ...R, features: FE, status: 'active' }; if (tkDraft) rr.ticker_cfg = tkDraft;
+  const rr = { ...R, features: FE, status: 'active' }; if (tkDraft) rr.ticker_cfg = tkDraft; if (bgDraft) rr.bg_cfg = bgDraft;
   tvP.set({ restaurant: rr, screen: s, categories: st.cats, items: st.items, offers: st.offers, pages: st.pages }, false);
 }
 $('#pvSel').addEventListener('change', e => { pvId = e.target.value; pvPage = null; rPv(); });
@@ -270,7 +272,7 @@ function rPages() {
   el.innerHTML = st.pages.map(p => {
     const used = st.screens.filter(s => s.page_id === p.id || (s.playlist || []).some(x => x.page_id === p.id)).map(s => s.name), pid = esc(p.id);
     return `<article class="scard"><div class="hd">${I('code')}<b>${esc(p.name)}</b><span class="pill">${size(p.size_bytes || (p.html || '').length)}</span></div><p class="nm" style="margin:0">${esc(used.length ? t('shownOn', used.join('، ')) : t('notShown'))}</p>
-    <div class="acts"><button type="button" class="btn sm" data-act="pgprev" data-id="${pid}">${I('eye')}${esc(t('preview'))}</button><button type="button" class="btn sm ghost icon" data-act="pged" data-id="${pid}" aria-label="${esc(t('edit'))}">${I('edit')}</button><button type="button" class="btn sm ghost icon" data-act="pgdl" data-id="${pid}" aria-label="${esc(t('download'))}">${I('dl')}</button><span class="sp" style="flex:1"></span><button type="button" class="btn sm ghost icon dangerb" data-act="del" data-t="pages" data-id="${pid}" aria-label="${esc(t('delete'))}">${I('trash')}</button></div></article>`;
+    <div class="acts"><button type="button" class="btn sm" data-act="pgprev" data-id="${pid}">${I('eye')}${esc(t('preview'))}</button><button type="button" class="btn sm pri" data-act="pgshare" data-id="${pid}">${I('link')}${esc(t('pageLink'))}</button><button type="button" class="btn sm ghost icon" data-act="pged" data-id="${pid}" aria-label="${esc(t('edit'))}">${I('edit')}</button><button type="button" class="btn sm ghost icon" data-act="pgdl" data-id="${pid}" aria-label="${esc(t('download'))}">${I('dl')}</button><span class="sp" style="flex:1"></span><button type="button" class="btn sm ghost icon dangerb" data-act="del" data-t="pages" data-id="${pid}" aria-label="${esc(t('delete'))}">${I('trash')}</button></div></article>`;
   }).join('');
 }
 function rScreens() {
@@ -334,7 +336,7 @@ function rPanel() {
   if (!R) return;
   rSide(); rHome(); rCatsSel(); rPv();
   if (!busy('#menuList')) rMenu();
-  rOffers(); rPages(); rScreens(); rScrDrawer(); rLive(); fillCfg(); fillTick(); rPlan();
+  rOffers(); rPages(); rScreens(); rScrDrawer(); rLive(); fillCfg(); fillTick(); fillBg(); rPlan();
   if (!allowed(view)) go('home', true);
 }
 document.addEventListener('focusout', () => setTimeout(() => { if (R && !busy('#menuList') && !busy('#dScr')) { rMenu(); rScrDrawer(); } }, 80));
@@ -357,6 +359,8 @@ function buildStatic() {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b || !R) return; const a = b.dataset.act, id = b.dataset.id;
   if (a === 'pairtv') { window.open(TV_URL, '_blank'); return; }
+  if (a === 'scanqr') return openScan();
+  if (a === 'bgrm') { bgW.images.splice(Number(b.dataset.i), 1); bgLive(); return; }
   if (a === 'preview') { pvPage = null; rPv(); openPv(); return; }
   if (a === 'logout') { await sb.auth.signOut(); return; }
   if (a === 'gosc') return nav('screens');
@@ -378,6 +382,10 @@ document.addEventListener('click', async e => {
   if (a === 'rdclear') { if (!armed(b)) return; return act(() => updR({ ready_nums: [] })); }
   if (a === 'logorm') return act(() => updR({ logo_url: '' }), t('logoRemoved'));
   if (a === 'pgsample') return act(() => ins('pages', { name: t('sampleName'), html: SAMPLE_HTML, ord: st.pages.length }), t('sampleAdded'));
+  if (a === 'pgshare') return openShare(id);
+  if (a === 'shcopy') { const u = $('#shUrl').value; try { await navigator.clipboard.writeText(u); } catch (e) { $('#shUrl').select(); document.execCommand('copy'); } toast(t('linkCopied')); return; }
+  if (a === 'shopen') { window.open($('#shUrl').value, '_blank', 'noopener'); return; }
+  if (a === 'shnew') { if (!armed(b)) return; const id2 = shareId; if (await act(() => upd('pages', id2, { share_token: crypto.randomUUID() }), t('linkRenewed'))) openShare(id2); return; }
   if (a === 'pgprev') { pvPage = id; rPv(); openPv(); return; }
   if (a === 'pged') { const p = st.pages.find(x => x.id === id); if (!p) return; resetPage(); editPage = id; $('#pgName').value = p.name; $('#pgCode').value = p.file_url ? '' : p.html; if (p.file_url) toast(t('bigPageEdit')); $('#pgTitle').textContent = t('editPage'); return openD('dPage'); }
   if (a === 'pgdl') { const p = st.pages.find(x => x.id === id); if (!p) return; if (p.file_url) { window.open(p.file_url, '_blank'); return; } const u = URL.createObjectURL(new Blob([p.html], { type: 'text/html' })); const l = document.createElement('a'); l.href = u; l.download = (p.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'page') + '.html'; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); return; }
@@ -531,6 +539,91 @@ $('#tkReset').onclick = () => { tkDraft = null; fillTick(); rPv(); };
 $('#fTick').addEventListener('submit', async e => { e.preventDefault(); const c = readTick();
   if (c.enabled && !c.messages.length) return toast(t('oneMsg'));
   if (await act(() => updR({ ticker_cfg: c, ticker: '' }), t('tickerSaved'))) { tkDraft = null; fillTick(); rPv(); } });
+
+/* ---------- رابط ثابت لصفحة HTML ---------- */
+let shareId = null;
+function openShare(id) {
+  const p = st.pages.find(x => x.id === id); if (!p) return;
+  if (!p.share_token) return toast(t('needMigration'));
+  shareId = id; const url = BASE + 'view.html#p=' + p.share_token;
+  $('#shTitle').textContent = p.name; $('#shUrl').value = url; const qs = M.qrSvg(url) || ''; $('#shQr').innerHTML = qs; $('#shQr').hidden = !qs;
+  $('#shareModal').hidden = false;
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-close-share]') || e.target.id === 'shareModal') $('#shareModal').hidden = true; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#shareModal').hidden = true; });
+
+/* ---------- خلفية الشاشة ---------- */
+const BGD = { mode: 'none', images: [], video: '', seconds: 8, opacity: 60, blur: 0 };
+const bgCur = () => { const c = Object.assign({}, BGD, R.bg_cfg || {}); c.images = [...(c.images || [])]; return c; };
+function fillBg() {
+  if (!R || bgDraft || busy('#fBg')) return;
+  bgW = bgCur(); rBg();
+}
+function rBg() {
+  if (!bgW) return;
+  $$('#bgMode button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === bgW.mode)));
+  $('#bgImgBox').hidden = bgW.mode !== 'image'; $('#bgVidBox').hidden = bgW.mode !== 'video'; $('#bgFx').hidden = bgW.mode === 'none';
+  $('#bgThumbs').innerHTML = bgW.images.map((u, i) => `<div><img src="${esc(u)}" alt=""><button type="button" data-act="bgrm" data-i="${i}" aria-label="${esc(t('delete'))}">${I('x')}</button></div>`).join('');
+  $('#bgSec').value = String(bgW.seconds || 8);
+  $('#bgOp').value = bgW.opacity; $('#bgOpV').textContent = bgW.opacity + '%';
+  $('#bgBl').value = bgW.blur; $('#bgBlV').textContent = bgW.blur + ' px';
+  $('#bgVidNow').textContent = bgW.video ? t('bgVidSet') : t('bgVidNone');
+}
+function bgLive() { bgDraft = { ...bgW, images: [...bgW.images] }; rBg(); rPv(); }
+$('#bgMode').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (!b || !bgW) return; bgW.mode = b.dataset.mode; bgLive(); });
+$('#bgSec').addEventListener('change', e => { bgW.seconds = Number(e.target.value); bgLive(); });
+$('#bgOp').addEventListener('input', e => { bgW.opacity = Number(e.target.value); bgLive(); });
+$('#bgBl').addEventListener('input', e => { bgW.blur = Number(e.target.value); bgLive(); });
+$('#bgImgs').addEventListener('change', async e => {
+  const files = [...e.target.files].slice(0, 12); if (!files.length) return; const btn = $('#bgSave'); btn.disabled = true;
+  try { for (let i = 0; i < files.length; i++) { btn.textContent = t('uploadingN', i + 1, files.length); bgW.images.push(await upImg(files[i], 1920)); bgLive(); } }
+  catch (err) { toast(errMsg(err)); } finally { btn.disabled = false; btn.textContent = t('saveBg'); e.target.value = ''; }
+});
+$('#bgVid').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  if (f.size > 50e6) { e.target.value = ''; return toast(t('vidTooBig')); }
+  const btn = $('#bgSave'); btn.disabled = true; btn.textContent = t('uploadingVid', Math.ceil(f.size / 1e6));
+  try {
+    const ext = /webm/.test(f.type) ? 'webm' : 'mp4', path = R.id + '/bg/' + Date.now() + '.' + ext;
+    await q(sb.storage.from('media').upload(path, f, { contentType: f.type || 'video/mp4', upsert: false }));
+    bgW.video = sb.storage.from('media').getPublicUrl(path).data.publicUrl; bgW.mode = 'video'; bgLive();
+  } catch (err) { toast(errMsg(err)); } finally { btn.disabled = false; btn.textContent = t('saveBg'); e.target.value = ''; }
+});
+$('#bgReset').onclick = () => { bgDraft = null; fillBg(); rPv(); };
+$('#fBg').addEventListener('submit', async e => { e.preventDefault();
+  if (bgW.mode === 'image' && !bgW.images.length) return toast(t('bgNeedImg'));
+  if (bgW.mode === 'video' && !bgW.video) return toast(t('bgNeedVid'));
+  if (await act(() => updR({ bg_cfg: bgW }), t('bgSaved'))) { bgDraft = null; fillBg(); rPv(); } });
+
+/* ---------- مسح رمز QR بالكاميرا ---------- */
+function codeFrom(txt) { const m = String(txt || '').match(/link-(\d{6})/) || String(txt || '').trim().match(/^(\d{6})$/); return m ? m[1] : null; }
+function loadJsQR() { return window.jsQR ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); }); }
+async function openScan() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast(t('noCamera'));
+  $('#scanMsg').textContent = t('scanHint'); $('#scanModal').hidden = false;
+  try { scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); }
+  catch (e) { closeScan(); return toast(t('camDenied')); }
+  const v = $('#scanVid'); v.srcObject = scanStream; await v.play().catch(() => {});
+  let det = null; if ('BarcodeDetector' in window) { try { det = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) {} }
+  if (!det) { try { await loadJsQR(); } catch (e) { closeScan(); return toast(t('eNet')); } }
+  const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), id = ++scanLoop;
+  const tick = async () => {
+    if (id !== scanLoop || !scanStream) return;
+    let txt = null;
+    if (v.readyState >= 2) {
+      try {
+        if (det) { const r = await det.detect(v); if (r[0]) txt = r[0].rawValue; }
+        else { const w = 480, h = Math.round(w * v.videoHeight / v.videoWidth) || 480; c.width = w; c.height = h; x.drawImage(v, 0, 0, w, h); const r = jsQR(x.getImageData(0, 0, w, h).data, w, h); if (r) txt = r.data; }
+      } catch (e) {}
+    }
+    if (txt) { const code = codeFrom(txt); if (code) { closeScan(); nav('screens'); $('#lCode').value = code; if (navigator.vibrate) navigator.vibrate(60); toast(t('codeReady')); $('#lName').focus(); return; } $('#scanMsg').textContent = t('notTvQr'); }
+    setTimeout(tick, 220);
+  };
+  tick();
+}
+function closeScan() { scanLoop++; $('#scanModal').hidden = true; if (scanStream) { scanStream.getTracks().forEach(tr => tr.stop()); scanStream = null; } $('#scanVid').srcObject = null; }
+document.addEventListener('click', e => { if (e.target.closest('[data-close-scan]') || e.target.id === 'scanModal') closeScan(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#scanModal').hidden) closeScan(); });
 
 /* ---------- مينيو تجريبي ---------- */
 async function demo() {
