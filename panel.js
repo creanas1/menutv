@@ -292,7 +292,8 @@ function rPages() {
   if (!st.pages.length) { el.innerHTML = `<div class="card empty" style="grid-column:1/-1"><b>${esc(t('pgEmpty'))}</b><p>${esc(t('pgEmptyL'))}</p><div class="acts" style="justify-content:center"><button class="btn pri" type="button" data-act="newpage">${I('plus')}${esc(t('newPage'))}</button><button class="btn" type="button" data-act="pgsample">${I('spark')}${esc(t('samplePage'))}</button></div></div>`; return; }
   el.innerHTML = st.pages.map(p => {
     const used = st.screens.filter(s => s.page_id === p.id || (s.playlist || []).some(x => x.page_id === p.id)).map(s => s.name), pid = esc(p.id);
-    return `<article class="scard"><div class="hd">${I('code')}<b>${esc(p.name)}</b><span class="pill">${size(p.size_bytes || (p.html || '').length)}</span></div><p class="nm" style="margin:0">${esc(used.length ? t('shownOn', used.join('، ')) : t('notShown'))}</p>
+    const isV = !!vidMeta(p);
+    return `<article class="scard"><div class="hd">${I(isV ? 'video' : 'code')}<b>${esc(p.name)}</b>${isV ? `<span class="pill ok">${esc(t('videoTag'))}</span>` : ''}<span class="pill">${size(p.size_bytes || (p.html || '').length)}</span></div><p class="nm" style="margin:0">${esc(used.length ? t('shownOn', used.join('، ')) : t('notShown'))}</p>
     <div class="acts"><button type="button" class="btn sm" data-act="pgprev" data-id="${pid}">${I('eye')}${esc(t('preview'))}</button><button type="button" class="btn sm pri" data-act="pgshare" data-id="${pid}">${I('link')}${esc(t('pageLink'))}</button><button type="button" class="btn sm ghost icon" data-act="pged" data-id="${pid}" aria-label="${esc(t('edit'))}">${I('edit')}</button><button type="button" class="btn sm ghost icon" data-act="pgdl" data-id="${pid}" aria-label="${esc(t('download'))}">${I('dl')}</button><span class="sp" style="flex:1"></span><button type="button" class="btn sm ghost icon dangerb" data-act="del" data-t="pages" data-id="${pid}" aria-label="${esc(t('delete'))}">${I('trash')}</button></div></article>`;
   }).join('');
 }
@@ -392,6 +393,7 @@ document.addEventListener('click', async e => {
   if (a === 'newitem') { if (!st.cats.length) { toast(t('addCatFirst')); $('#fCat').reset(); return openD('dCat'); } resetItem(); if (b.dataset.cat) $('#iCat').value = b.dataset.cat; return openD('dItem'); }
   if (a === 'newoff') { resetOff(); return openD('dOff'); }
   if (a === 'newpage') { resetPage(); return openD('dPage'); }
+  if (a === 'newvid') { resetVid(); return openD('dVid'); }
   if (a === 'open') { const s = st.screens.find(x => x.id === id); if (s) window.open(TV_URL + '#t=' + s.token, '_blank'); return; }
   if (a === 'scfg') { scrOpen = id; openD('dScr'); rScrDrawer(); return; }
   if (a === 'mv') { const tb = b.dataset.t, list = tb === 'categories' ? st.cats : tb === 'items' ? st.items.filter(x => x.category_id === (st.items.find(y => y.id === id) || {}).category_id) : st.offers; return act(() => move(tb, list, id, Number(b.dataset.d))); }
@@ -409,8 +411,9 @@ document.addEventListener('click', async e => {
   if (a === 'shopen') { window.open($('#shUrl').value, '_blank', 'noopener'); return; }
   if (a === 'shnew') { if (!armed(b)) return; const id2 = shareId; if (await act(() => upd('pages', id2, { share_token: crypto.randomUUID() }), t('linkRenewed'))) openShare(id2); return; }
   if (a === 'pgprev') { pvPage = id; rPv(); openPv(); return; }
-  if (a === 'pged') { const p = st.pages.find(x => x.id === id); if (!p) return; resetPage(); editPage = id; $('#pgName').value = p.name; $('#pgCode').value = p.file_url ? '' : p.html; if (p.file_url) toast(t('bigPageEdit')); $('#pgTitle').textContent = t('editPage'); return openD('dPage'); }
-  if (a === 'pgdl') { const p = st.pages.find(x => x.id === id); if (!p) return; if (p.file_url) { window.open(p.file_url, '_blank'); return; } const u = URL.createObjectURL(new Blob([p.html], { type: 'text/html' })); const l = document.createElement('a'); l.href = u; l.download = (p.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'page') + '.html'; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); return; }
+  if (a === 'pged') { const p = st.pages.find(x => x.id === id); if (!p) return;
+    const vm = vidMeta(p); if (vm) { resetVid(); editVid = id; vdSrc = vm.src; vdSize = p.size_bytes || 0; $('#vdName').value = p.name; $('#vdFit').value = vm.fit === 'contain' ? 'contain' : 'cover'; $('#vdSound').checked = !!vm.sound; $('#vdTitle').textContent = t('editVideo'); $('#vdNow').textContent = t('vidKeep'); vdShow(vm.src); return openD('dVid'); } resetPage(); editPage = id; $('#pgName').value = p.name; $('#pgCode').value = p.file_url ? '' : p.html; if (p.file_url) toast(t('bigPageEdit')); $('#pgTitle').textContent = t('editPage'); return openD('dPage'); }
+  if (a === 'pgdl') { const p = st.pages.find(x => x.id === id); if (!p) return; { const vm = vidMeta(p); if (vm) { window.open(vm.src, '_blank'); return; } } if (p.file_url) { window.open(p.file_url, '_blank'); return; } const u = URL.createObjectURL(new Blob([p.html], { type: 'text/html' })); const l = document.createElement('a'); l.href = u; l.download = (p.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'page') + '.html'; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); return; }
   if (a === 'pladd') { const s = st.screens.find(x => x.id === id); if (!s) return; const pl = [...(s.playlist || [])]; if (!pl.length) pl.push({ kind: s.layout || 'split', page_id: s.page_id || null, seconds: 30 }); const k = FE.html && st.pages.length ? 'html' : FE.offers ? 'offers' : 'menu'; pl.push({ kind: k, page_id: k === 'html' ? st.pages[0].id : null, seconds: 20 }); return act(() => upd('screens', id, { playlist: pl })); }
   if (a === 'pldel') { const s = st.screens.find(x => x.id === id); if (!s) return; const pl = (s.playlist || []).filter((_, i) => i !== Number(b.dataset.i)); return act(() => upd('screens', id, { playlist: pl.length > 1 ? pl : [] }), pl.length > 1 ? null : t('rotStopped')); }
   if (a === 'plclear') return act(() => upd('screens', id, { playlist: [] }), t('rotStopped'));
@@ -561,6 +564,43 @@ $('#tkReset').onclick = () => { tkDraft = null; fillTick(); rPv(); };
 $('#fTick').addEventListener('submit', async e => { e.preventDefault(); const c = readTick();
   if (c.enabled && !c.messages.length) return toast(t('oneMsg'));
   if (await act(() => updR({ ticker_cfg: c, ticker: '' }), t('tickerSaved'))) { tkDraft = null; fillTick(); rPv(); } });
+
+/* ---------- فيديو بملء الشاشة يدور بلا نهاية (يُحفظ كصفحة HTML) ---------- */
+const VMARK = /<!--ctv-video (\{.*?\})-->/;
+const vidMeta = p => { const m = (p.html || '').match(VMARK); try { return m ? JSON.parse(m[1]) : null; } catch (e) { return null; } };
+function vidHtml(v) {
+  const meta = JSON.stringify({ src: v.src, fit: v.fit, sound: !!v.sound }).replace(/-->/g, '');
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><!--ctv-video ${meta}-->
+<style>html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden}video{position:fixed;inset:0;width:100%;height:100%;object-fit:${v.fit === 'contain' ? 'contain' : 'cover'};background:#000}</style></head>
+<body><video id="v" src="${esc(v.src)}" autoplay loop playsinline preload="auto"${v.sound ? '' : ' muted'}></video>
+<script>var v=document.getElementById('v');v.loop=true;${v.sound ? '' : 'v.muted=true;'}
+function go(){var p=v.play();if(p&&p.catch)p.catch(function(){v.muted=true;v.play();});}
+v.addEventListener('ended',function(){v.currentTime=0;go();});
+v.addEventListener('stalled',function(){setTimeout(go,1500);});
+v.addEventListener('error',function(){setTimeout(function(){v.load();go();},5000);});
+go();<\/script></body></html>`;
+}
+let editVid = null, vdSrc = '', vdSize = 0;
+function resetVid() { editVid = null; vdSrc = ''; vdSize = 0; $('#fVid').reset(); $('#vdFit').value = 'cover'; $('#vdTitle').textContent = t('newVideo'); $('#vdNow').textContent = ''; const pv = $('#vdPrev'); pv.hidden = true; pv.removeAttribute('src'); }
+function vdShow(src) { const pv = $('#vdPrev'); if (!src) { pv.hidden = true; return; } pv.src = src; pv.hidden = false; pv.play().catch(() => {}); }
+$('#vdFile').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; if (!$('#vdName').value) $('#vdName').value = f.name.replace(/\.(mp4|webm)$/i, ''); if (f.size > 50e6) { toast(t('vidTooBig')); e.target.value = ''; return; } vdShow(URL.createObjectURL(f)); $('#vdNow').textContent = t('vidReady', Math.ceil(f.size / 1e6)); });
+$('#fVid').addEventListener('submit', async e => { e.preventDefault();
+  const btn = $('#vdBtn'), f = $('#vdFile').files[0];
+  if (!f && !vdSrc) return toast(t('pickVideo'));
+  btn.disabled = true;
+  try {
+    if (f) {
+      btn.textContent = t('uploadingVid', Math.ceil(f.size / 1e6));
+      const ext = /webm/.test(f.type) ? 'webm' : 'mp4', path = R.id + '/videos/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+      await q(sb.storage.from('media').upload(path, f, { contentType: f.type || 'video/mp4', upsert: false }));
+      vdSrc = sb.storage.from('media').getPublicUrl(path).data.publicUrl; vdSize = f.size;
+    }
+    const d = { name: $('#vdName').value.trim() || 'video', html: vidHtml({ src: vdSrc, fit: $('#vdFit').value, sound: $('#vdSound').checked }), file_url: '', size_bytes: vdSize, updated_at: new Date().toISOString() };
+    const ok = editVid ? await act(() => upd('pages', editVid, d), t('pageSaved')) : await act(() => ins('pages', { ...d, ord: st.pages.length }), t('videoAdded'));
+    if (ok) { resetVid(); closeD($('#dVid')); }
+  } catch (err) { toast(errMsg(err)); }
+  finally { btn.disabled = false; btn.textContent = t('saveVideo'); }
+});
 
 /* ---------- رابط ثابت لصفحة HTML ---------- */
 let shareId = null;

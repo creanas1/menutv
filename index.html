@@ -144,6 +144,7 @@
       <section class="view" id="v-pages">
         <div class="vhead"><div><p data-i="pagesLead"></p></div><span class="sp"></span>
           <button class="btn" type="button" data-act="pgsample" data-ic="spark"><span data-i="samplePage"></span></button>
+          <button class="btn" type="button" data-act="newvid" data-ic="video"><span data-i="newVideo"></span></button>
           <button class="btn pri" type="button" data-act="newpage" data-ic="plus"><span data-i="newPage"></span></button></div>
         <div class="grid3" id="pgList"></div>
       </section>
@@ -359,6 +360,20 @@
     <label class="f"><span data-i="orPaste"></span><textarea id="pgCode" dir="ltr" rows="8" spellcheck="false" placeholder="<!DOCTYPE html> …"></textarea></label>
   </div>
   <div class="dfoot"><button class="btn pri" type="submit" id="pgBtn" data-i="savePage"></button><span class="sp"></span><button type="button" class="btn ghost" data-close data-i="cancel"></button></div>
+</form></div>
+
+<div class="drawer" id="dVid" hidden><form class="dpanel" id="fVid">
+  <div class="dhead"><h3 id="vdTitle"></h3><button type="button" class="btn ghost icon" data-close data-ia="close" data-ic="x"></button></div>
+  <div class="dbody fields">
+    <p class="note" data-i="vidHint"></p>
+    <label class="f"><span data-i="vidName"></span><input id="vdName" required data-ip="vidPh"></label>
+    <label class="f"><span data-i="vidFile"></span><input id="vdFile" type="file" accept="video/mp4,video/webm"><small data-i="vidFileHint"></small></label>
+    <p class="note" id="vdNow"></p>
+    <video id="vdPrev" muted loop playsinline style="width:100%;border-radius:12px;background:#000;aspect-ratio:16/9;object-fit:contain" hidden></video>
+    <label class="f"><span data-i="vidFit"></span><select id="vdFit"><option value="cover" data-i="fitCover"></option><option value="contain" data-i="fitContain"></option></select></label>
+    <label class="sw"><input type="checkbox" id="vdSound"><i></i><span data-i="vidSound"></span></label>
+  </div>
+  <div class="dfoot"><button class="btn pri" type="submit" id="vdBtn" data-i="saveVideo"></button><span class="sp"></span><button type="button" class="btn ghost" data-close data-i="cancel"></button></div>
 </form></div>
 
 <div class="drawer" id="dScr" hidden><div class="dpanel">

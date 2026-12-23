@@ -147,5 +147,13 @@ UI.dict({
   eCaptcha: ['أكمل التحقق «لست روبوتاً» أولاً.', 'Validez d’abord la vérification anti-robot.'],
   eRate: ['طلبات كثيرة في وقت قصير. انتظر قليلاً ثم أعد المحاولة.', 'Trop de demandes. Patientez un peu.'],
   logoutAll: ['الخروج من كل الأجهزة', 'Déconnecter tous les appareils'],
+  newVideo: ['فيديو جديد', 'Nouvelle vidéo'], editVideo: ['تعديل الفيديو', 'Modifier la vidéo'], videoTag: ['فيديو', 'Vidéo'],
+  vidHint: ['ارفع فيديو المينيو أو الإعلان: يُعرض بملء الشاشة، وعند نهايته يعود من البداية بلا توقف. يمكن عرضه على أي شاشة، وفي التناوب، وبرابط العرض الثابت.', 'Vidéo en plein écran qui reprend au début en boucle, sans fin. Utilisable sur un écran, en rotation ou via le lien permanent.'],
+  vidName: ['اسم الفيديو', 'Nom de la vidéo'], vidPh: ['مينيو الصيف', 'Menu d’été'], vidFile: ['ملف الفيديو (MP4)', 'Fichier vidéo (MP4)'],
+  vidFileHint: ['حتى 50 ميغا. الأفضل MP4 بدقة 1080p.', '50 Mo max. Idéal : MP4 en 1080p.'], vidReady: ['جاهز للرفع ({0} ميغا)', 'Prêt à envoyer ({0} Mo)'],
+  vidKeep: ['الفيديو الحالي محفوظ. اختر ملفاً جديداً فقط إن أردت استبداله.', 'Vidéo actuelle conservée. Choisissez un fichier seulement pour la remplacer.'],
+  vidFit: ['طريقة الملء', 'Remplissage'], fitCover: ['ملء الشاشة كاملة (قد يُقص من الأطراف)', 'Plein écran (peut rogner les bords)'], fitContain: ['الفيديو كاملاً (قد تظهر حواف سوداء)', 'Vidéo entière (bandes noires possibles)'],
+  vidSound: ['تشغيل صوت الفيديو', 'Activer le son'], saveVideo: ['احفظ الفيديو', 'Enregistrer la vidéo'], pickVideo: ['اختر ملف فيديو', 'Choisissez une vidéo'],
+  videoAdded: ['أُضيف الفيديو. اختره لشاشة من «الشاشات» أو افتح «رابط العرض».', 'Vidéo ajoutée. Choisissez-la pour un écran ou ouvrez le lien.'],
   plan: ['الاشتراك', 'Abonnement'], expires: ['ينتهي في', 'Expire le'], noExpiry: ['بدون تاريخ انتهاء', 'Sans échéance']
 });
