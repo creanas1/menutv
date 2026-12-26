@@ -124,3 +124,4 @@
 .tvload i{display:block;width:min(22vw,260px);height:5px;border-radius:6px;background:linear-gradient(90deg,transparent,#fff,transparent) 0 0/50% 100% no-repeat,rgb(255 255 255/.15);animation:slidebar2 1.2s linear infinite}
 @keyframes breathe{50%{opacity:.55}}
 @keyframes slidebar2{from{background-position:-130px 0,0 0}to{background-position:390px 0,0 0}}
+.vidpage{position:absolute;inset:0;width:100%;height:100%;background:#000}

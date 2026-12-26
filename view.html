@@ -46,7 +46,28 @@ const MSG = {
   expired: 'انتهى الاشتراك · Abonnement expiré', off: 'هذه الخاصية غير مفعّلة · Fonction désactivée', net: 'تعذّر الاتصال · Connexion impossible…'
 };
 function msg(k) { const f = $('iframe'); if (f) f.remove(); key = ''; const m = $('#msg'); m.hidden = false; m.querySelector('span').textContent = MSG[k] || k; }
+/* الفيديو يُحمَّل مرة واحدة ويُحفظ على الجهاز، ثم يدور من الذاكرة المحلية */
+const VMARK = /<!--ctv-video (\{.*?\})-->/;
+async function cacheGet(url) {
+  if (!('caches' in window)) return fetch(url);
+  const c = await caches.open('ctv-media-v1'); let r = await c.match(url);
+  if (!r) { const net = await fetch(url, { mode: 'cors', credentials: 'omit' }); if (!net.ok) throw new Error(net.status); try { await c.put(url, net.clone()); } catch (e) {} r = net;
+    try { const ks = await c.keys(); if (ks.length > 8) for (const k of ks.slice(0, ks.length - 8)) if (k.url !== url) await c.delete(k); } catch (e) {} }
+  return r;
+}
+let blobUrl = '';
+async function showVideo(vm) {
+  $('#msg').hidden = true; const old = $('iframe'); if (old) old.remove();
+  let v = $('video#vv'); if (!v) { v = document.createElement('video'); v.id = 'vv'; v.loop = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;background:#000'; document.body.prepend(v); }
+  v.style.objectFit = vm.fit === 'contain' ? 'contain' : 'cover'; v.muted = !vm.sound || snd.hidden === false && !snd.classList.contains('off');
+  try { const r = await cacheGet(vm.src); const u = URL.createObjectURL(await r.blob()); if (blobUrl) URL.revokeObjectURL(blobUrl); blobUrl = u; v.src = u; }
+  catch (e) { v.src = vm.src; }
+  const pp = v.play(); if (pp && pp.catch) pp.catch(() => { v.muted = true; v.play().catch(() => {}); });
+}
 function show(h) {
+  const vm = (() => { const m = (h || '').match(VMARK); try { return m ? JSON.parse(m[1]) : null; } catch (e) { return null; } })();
+  if (vm && /^https:\/\//.test(vm.src)) { html = h; return showVideo(vm); }
+  const ov = $('video#vv'); if (ov) ov.remove();
   html = h; $('#msg').hidden = true;
   const old = $('iframe'), f = document.createElement('iframe');
   f.setAttribute('sandbox', 'allow-scripts'); f.setAttribute('allow', 'autoplay; fullscreen'); f.setAttribute('referrerpolicy', 'no-referrer'); f.title = 'menu';
@@ -66,7 +87,7 @@ async function load() {
       const k = (d.updated_at || '') + ':' + (d.file_url || (d.html || '').length);
       if (k !== key) {
         let h = d.html;
-        if (d.file_url && !h) { const r = await fetch(d.file_url, { cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); h = await r.text(); }
+        if (d.file_url && !h) { const r = await cacheGet(d.file_url); h = await r.text(); }
         key = k; show(h);
         try { localStorage.setItem(CK, JSON.stringify({ key: k, html: h })); } catch (e) {}
       }

@@ -7,6 +7,7 @@ const SAMPLE_HTML = "<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\"><head><meta 
 const BASE = location.href.replace(/[#?].*$/, '').replace(/index\.html$/, '');
 const TV_URL = BASE + 'tv.html';
 if (/YOUR-PROJECT|YOUR-ANON-KEY/.test(CFG.SUPABASE_URL + CFG.SUPABASE_ANON_KEY)) { $('#boot').textContent = 'config.js'; throw new Error('config.js'); }
+const VMAX = (Number(CFG.MAX_VIDEO_MB) || 50) * 1e6;
 const sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
 
 let user = null, R = null, SET = {}, FE = U.feats(), IS_ADMIN = false;
@@ -180,7 +181,7 @@ function shrink(file, max) { return new Promise((res, rej) => { const i = new Im
 async function upImg(file, max) {
   const blob = await shrink(file, max), ext = blob.type === 'image/png' ? 'png' : 'jpg';
   const path = R.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
-  await q(sb.storage.from('media').upload(path, blob, { contentType: blob.type, upsert: false }));
+  await q(sb.storage.from('media').upload(path, blob, { contentType: blob.type, upsert: false, cacheControl: '31536000' }));
   return sb.storage.from('media').getPublicUrl(path).data.publicUrl;
 }
 
@@ -486,7 +487,7 @@ async function slim(html, prog) {
       } catch (e) {}
     }
     const path = R.id + '/assets/' + Date.now() + '-' + i + '.' + ext;
-    await q(sb.storage.from('media').upload(path, blob, { contentType: blob.type || x.type, upsert: false }));
+    await q(sb.storage.from('media').upload(path, blob, { contentType: blob.type || x.type, upsert: false, cacheControl: '31536000' }));
     html = html.split(uri).join(sb.storage.from('media').getPublicUrl(path).data.publicUrl);
   }
   return html;
@@ -511,7 +512,7 @@ $('#fPage').addEventListener('submit', async e => { e.preventDefault();
     if (sz > 300e3) {
       btn.textContent = t('uploadingPage', Math.ceil(sz / 1e6));
       const path = R.id + '/pages/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.html';
-      await q(sb.storage.from('media').upload(path, new Blob([html], { type: 'text/html' }), { contentType: 'text/html', upsert: false }));
+      await q(sb.storage.from('media').upload(path, new Blob([html], { type: 'text/html' }), { contentType: 'text/html', upsert: false, cacheControl: '31536000' }));
       d.file_url = sb.storage.from('media').getPublicUrl(path).data.publicUrl; d.html = '';
     } else { d.html = html; d.file_url = ''; }
   } catch (err) { done(); return toast(errMsg(err)); }
@@ -583,7 +584,7 @@ go();<\/script></body></html>`;
 let editVid = null, vdSrc = '', vdSize = 0;
 function resetVid() { editVid = null; vdSrc = ''; vdSize = 0; $('#fVid').reset(); $('#vdFit').value = 'cover'; $('#vdTitle').textContent = t('newVideo'); $('#vdNow').textContent = ''; const pv = $('#vdPrev'); pv.hidden = true; pv.removeAttribute('src'); }
 function vdShow(src) { const pv = $('#vdPrev'); if (!src) { pv.hidden = true; return; } pv.src = src; pv.hidden = false; pv.play().catch(() => {}); }
-$('#vdFile').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; if (!$('#vdName').value) $('#vdName').value = f.name.replace(/\.(mp4|webm)$/i, ''); if (f.size > 50e6) { toast(t('vidTooBig')); e.target.value = ''; return; } vdShow(URL.createObjectURL(f)); $('#vdNow').textContent = t('vidReady', Math.ceil(f.size / 1e6)); });
+$('#vdFile').addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; if (!$('#vdName').value) $('#vdName').value = f.name.replace(/\.(mp4|webm)$/i, ''); if (f.size > VMAX) { toast(t('vidTooBig', VMAX / 1e6)); e.target.value = ''; return; } vdShow(URL.createObjectURL(f)); $('#vdNow').textContent = t('vidReady', Math.ceil(f.size / 1e6)); });
 $('#fVid').addEventListener('submit', async e => { e.preventDefault();
   const btn = $('#vdBtn'), f = $('#vdFile').files[0];
   if (!f && !vdSrc) return toast(t('pickVideo'));
@@ -592,7 +593,7 @@ $('#fVid').addEventListener('submit', async e => { e.preventDefault();
     if (f) {
       btn.textContent = t('uploadingVid', Math.ceil(f.size / 1e6));
       const ext = /webm/.test(f.type) ? 'webm' : 'mp4', path = R.id + '/videos/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
-      await q(sb.storage.from('media').upload(path, f, { contentType: f.type || 'video/mp4', upsert: false }));
+      await q(sb.storage.from('media').upload(path, f, { contentType: f.type || 'video/mp4', upsert: false, cacheControl: '31536000' }));
       vdSrc = sb.storage.from('media').getPublicUrl(path).data.publicUrl; vdSize = f.size;
     }
     const d = { name: $('#vdName').value.trim() || 'video', html: vidHtml({ src: vdSrc, fit: $('#vdFit').value, sound: $('#vdSound').checked }), file_url: '', size_bytes: vdSize, updated_at: new Date().toISOString() };
@@ -643,11 +644,11 @@ $('#bgImgs').addEventListener('change', async e => {
 });
 $('#bgVid').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
-  if (f.size > 50e6) { e.target.value = ''; return toast(t('vidTooBig')); }
+  if (f.size > VMAX) { e.target.value = ''; return toast(t('vidTooBig', VMAX / 1e6)); }
   const btn = $('#bgSave'); btn.disabled = true; btn.textContent = t('uploadingVid', Math.ceil(f.size / 1e6));
   try {
     const ext = /webm/.test(f.type) ? 'webm' : 'mp4', path = R.id + '/bg/' + Date.now() + '.' + ext;
-    await q(sb.storage.from('media').upload(path, f, { contentType: f.type || 'video/mp4', upsert: false }));
+    await q(sb.storage.from('media').upload(path, f, { contentType: f.type || 'video/mp4', upsert: false, cacheControl: '31536000' }));
     bgW.video = sb.storage.from('media').getPublicUrl(path).data.publicUrl; bgW.mode = 'video'; bgLive();
   } catch (err) { toast(errMsg(err)); } finally { btn.disabled = false; btn.textContent = t('saveBg'); e.target.value = ''; }
 });

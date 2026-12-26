@@ -19,6 +19,31 @@
   const offerLive = o => o.active !== false && inDate(o.d_from, o.d_to) && inTime(o.t_from, o.t_to) && inDays(o.days);
   const ORIENT = [['landscape','أفقي (عادي)'],['portrait','عمودي: التلفاز مضبوط عمودياً من إعداداته'],['rot90','عمودي: دوّر الصورة يميناً'],['rot270','عمودي: دوّر الصورة يساراً']];
   const HTML_CACHE = {};
+  /* تخزين الوسائط على جهاز التلفاز: الفيديو يُحمَّل مرة واحدة ثم يُشغَّل من الذاكرة المحلية بلا استهلاك للإنترنت */
+  const MC = 'ctv-media-v1', BLOBS = {}, PENDING = {};
+  const isMedia = u => /^https:\/\//.test(u || '');
+  async function cacheGet(url) {
+    if (!('caches' in window)) { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r; }
+    const c = await caches.open(MC);
+    let r = await c.match(url);
+    if (!r) {
+      const net = await fetch(url, { mode: 'cors', credentials: 'omit' });
+      if (!net.ok) throw new Error(net.status);
+      try { await c.put(url, net.clone()); } catch (e) {}
+      r = net;
+      try { const ks = await c.keys(); if (ks.length > 8) for (const k of ks.slice(0, ks.length - 8)) if (k.url !== url) await c.delete(k); } catch (e) {}
+    }
+    return r;
+  }
+  function mediaUrl(url) {
+    if (!isMedia(url)) return Promise.resolve(url);
+    if (BLOBS[url]) return Promise.resolve(BLOBS[url]);
+    if (!PENDING[url]) PENDING[url] = cacheGet(url).then(r => r.blob()).then(b => (BLOBS[url] = URL.createObjectURL(b))).catch(() => url).finally(() => { delete PENDING[url]; });
+    return PENDING[url];
+  }
+  const cachedText = url => cacheGet(url).then(r => r.text());
+  const VMARK = /<!--ctv-video (\{.*?\})-->/;
+  const vidOf = html => { const m = (html || '').match(VMARK); try { return m ? JSON.parse(m[1]) : null; } catch (e) { return null; } };
   /* نصوص الشاشة بالعربية والفرنسية */
   const TT = {
     ar: { noItems: 'لا توجد أصناف معروضة في هذا الوقت', noOffers: 'لا توجد عروض في هذا الوقت', offer: 'عرض', sold: 'نفد', star: 'مميز', from: 'من', to: 'إلى',
@@ -98,13 +123,14 @@
         bgKey = key; clearInterval(bgTimer); if (el) el.remove(); el = null;
         if (show) {
           el = document.createElement('div'); el.className = 'tvbg';
-          if (c.mode === 'video') el.innerHTML = `<video src="${esc(vid)}" autoplay muted loop playsinline preload="auto"></video>`;
+          if (c.mode === 'video') el.innerHTML = `<video autoplay muted loop playsinline preload="auto"></video>`;
           else {
             el.innerHTML = imgs.map((u, i) => `<img src="${esc(u)}" alt=""${i ? '' : ' class="on"'}>`).join('');
             if (imgs.length > 1) { let i = 0; bgTimer = setInterval(() => { const a = el.querySelectorAll('img'); if (!a.length) return; a[i % a.length].classList.remove('on'); i++; a[i % a.length].classList.add('on'); }, Math.max(3, Number(c.seconds) || 8) * 1000); }
           }
           root.insertBefore(el, root.firstChild);
-          const v = el.querySelector('video'); if (v) { v.muted = true; const pp = v.play(); if (pp && pp.catch) pp.catch(() => {}); }
+          const v = el.querySelector('video');
+          if (v) { v.removeAttribute('src'); v.muted = true; mediaUrl(vid).then(u => { if (!v.isConnected) return; v.src = u; const pp = v.play(); if (pp && pp.catch) pp.catch(() => {}); }); }
         }
       }
       if (el) { el.style.opacity = op; el.style.setProperty('--blur', bl + 'px'); }
@@ -178,9 +204,25 @@
       if (kind === 'html') {
         const pgx = (D.pages || []).find(p => p.id === st.page_id);
         const key = pgx ? pgx.id + ':' + (pgx.updated_at || '') + ':' + (pgx.file_url || pgx.html.length) + ':' + si : 'none';
-        if (key === frameKey && body.querySelector('iframe, .tvmsg.loading')) return overlay();
+        if (key === frameKey && body.querySelector('iframe, video.vidpage, .tvmsg.loading')) return overlay();
         frameKey = key;
         if (!pgx) { body.innerHTML = `<div class="tvmsg">${L('chooseHtml')}</div>`; return overlay(); }
+        const vm = vidOf(pgx.html);
+        if (vm && isMedia(vm.src)) {
+          body.innerHTML = '';
+          const v = document.createElement('video');
+          v.className = 'vidpage'; v.loop = true; v.playsInline = true; v.autoplay = true; v.setAttribute('playsinline', '');
+          v.style.objectFit = vm.fit === 'contain' ? 'contain' : 'cover';
+          v.muted = !vm.sound || !!opt.noSound;
+          v.addEventListener('ended', () => { v.currentTime = 0; v.play().catch(() => {}); });
+          body.append(v); overlay();
+          mediaUrl(vm.src).then(u => {
+            if (frameKey !== key || !v.isConnected) return;
+            v.src = u;
+            const pp = v.play(); if (pp && pp.catch) pp.catch(() => { v.muted = true; v.play().catch(() => {}); });
+          });
+          return overlay();
+        }
         const show = html => {
           if (frameKey !== key) return;
           body.innerHTML = '';
@@ -194,7 +236,7 @@
           if (HTML_CACHE[pgx.file_url]) show(HTML_CACHE[pgx.file_url]);
           else {
             body.innerHTML = `<div class="tvmsg loading">${L('loading')}</div>`;
-            fetch(pgx.file_url).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+            cachedText(pgx.file_url)
               .then(t => { HTML_CACHE[pgx.file_url] = t; show(t); })
               .catch(() => { if (frameKey === key) { frameKey = ''; body.innerHTML = `<div class="tvmsg">${L('loadErr')}</div>`; } });
           }
@@ -235,5 +277,5 @@
     tv._fit = go; new ResizeObserver(go).observe(stage); go();
   }
 
-  window.MTV = { TT, createTV, fit, esc, money, inTime, inDate, inDays, fd, clock, imgOk, qrSvg, offerLive, KINDS, DAYS, ORIENT };
+  window.MTV = { TT, mediaUrl, cachedText, vidOf, createTV, fit, esc, money, inTime, inDate, inDays, fd, clock, imgOk, qrSvg, offerLive, KINDS, DAYS, ORIENT };
 })();
