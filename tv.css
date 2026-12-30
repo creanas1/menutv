@@ -57,18 +57,18 @@
 @keyframes pop{50%{transform:scale(1.07)}}
 .rg p,.tvmsg{font-size:44px;color:var(--tm)}
 .tvmsg{height:100%;display:grid;place-content:center;text-align:center;gap:16px}
-.pair{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:40px;text-align:center}
+.pair{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;text-align:center;padding:30px 0}
 .plg{width:118px;height:118px;border-radius:30px;object-fit:cover;background:var(--ta);color:var(--tb);display:grid;place-items:center;font:700 64px 'Readex Pro'}
-.pair h1{font-size:84px}
-.prow{display:flex;align-items:center;gap:110px}
+.pair h1{font-size:72px;margin:0;line-height:1.15}
+.prow{display:flex;align-items:center;gap:90px}
 .pcode{display:grid;gap:30px;text-align:start}
 .pcode p{font-size:40px;color:var(--tm);margin:0}
 .pcode ol{margin:0;padding-inline-start:44px;font-size:36px;line-height:1.6;color:var(--ti)}
 .code{display:flex;gap:22px;direction:ltr}
-.code b{width:150px;height:190px;display:grid;place-items:center;background:var(--tc);border:3px solid rgb(255 255 255 / .12);border-radius:28px;font:700 130px 'Readex Pro';color:var(--ta)}
-.pqr{width:400px;background:#fff;color:#111;border-radius:34px;padding:34px 34px 24px;display:grid;gap:16px;font:600 32px 'IBM Plex Sans Arabic'}
+.code b{width:132px;height:166px;display:grid;place-items:center;background:var(--tc);border:3px solid rgb(255 255 255 / .12);border-radius:28px;font:700 112px 'Readex Pro';color:var(--ta)}
+.pqr{width:330px;background:#fff;color:#111;border-radius:30px;padding:26px 26px 18px;display:grid;gap:12px;font:600 28px 'IBM Plex Sans Arabic'}
 .pqr svg{width:100%;height:auto;display:block}
-.pair small{font-size:30px;color:var(--tm)}
+.pair small{font-size:28px;color:var(--tm)}
 /* صفحة HTML */
 .htmlpage{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 /* مغلق */
@@ -107,7 +107,7 @@
 .ttrack i{font-style:normal;opacity:.6;margin:0 18px}
 .md-fade .ttrack,.md-static .ttrack{left:0;right:0;text-align:center;overflow:hidden;text-overflow:ellipsis;transition:opacity .45s}
 .md-fade .ttrack.fo{opacity:0}
-.pmark{width:200px;height:auto}
+.pmark{width:170px;height:auto}
 .pair h1 span,.pcode p span{display:block;font-size:.55em;font-weight:500;opacity:.7;margin-top:8px;direction:ltr}
 .pair .pcode p span{font-size:30px}
 .pair .pcode p{text-align:center}

@@ -236,9 +236,16 @@
           if (HTML_CACHE[pgx.file_url]) show(HTML_CACHE[pgx.file_url]);
           else {
             body.innerHTML = `<div class="tvmsg loading">${L('loading')}</div>`;
-            cachedText(pgx.file_url)
-              .then(t => { HTML_CACHE[pgx.file_url] = t; show(t); })
-              .catch(() => { if (frameKey === key) { frameKey = ''; body.innerHTML = `<div class="tvmsg">${L('loadErr')}</div>`; } });
+            const url = pgx.file_url;
+            const tryLoad = n => cachedText(url)
+              .then(t => { HTML_CACHE[url] = t; if (frameKey === '' && body.querySelector('.tvmsg.lerr')) frameKey = key; show(t); })
+              .catch(() => {
+                if (frameKey === key) frameKey = '';
+                if (frameKey !== '' && frameKey !== key) return;
+                body.innerHTML = `<div class="tvmsg lerr">${L('loadErr')}</div>`;
+                setTimeout(() => { if (body.querySelector('.tvmsg.lerr')) tryLoad(n + 1); }, Math.min(60000, 8000 * (n + 1)));
+              });
+            tryLoad(0);
           }
         } else show(pgx.html);
         return overlay();
