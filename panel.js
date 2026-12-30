@@ -178,11 +178,35 @@ async function move(tb, list, id, d) {
   for (let k = 0; k < a.length; k++) if (a[k].ord !== k) await upd(tb, a[k].id, { ord: k });
 }
 function shrink(file, max) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => { const k = Math.min(1, max / Math.max(i.width, i.height)); const c = document.createElement('canvas'); c.width = Math.round(i.width * k); c.height = Math.round(i.height * k); c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); URL.revokeObjectURL(i.src); c.toBlob(b => b ? res(b) : rej(new Error('image')), file.type === 'image/png' ? 'image/png' : 'image/jpeg', .85); }; i.onerror = () => rej(new Error(t('eImage'))); i.src = URL.createObjectURL(file); }); }
+/* رفع ملف: إلى Cloudflare R2 إن ضُبط MEDIA_URL في config.js (نقل مجاني بلا حد)، وإلا إلى Supabase Storage */
+const MEDIA_URL = (CFG.MEDIA_URL || '').replace(/\/+$/, '');
+async function putCloud(blob, ext) {
+  const fd = new FormData();
+  fd.append('file', blob, 'v.' + ext);
+  fd.append('upload_preset', CFG.CLOUDINARY_PRESET);
+  if (R && R.id) fd.append('tags', 'r_' + R.id);
+  const r = await fetch('https://api.cloudinary.com/v1_1/' + encodeURIComponent(CFG.CLOUDINARY_CLOUD) + '/video/upload', { method: 'POST', body: fd });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.secure_url) throw new Error((j.error && j.error.message) || ('upload ' + r.status));
+  return j.secure_url;
+}
+async function putMedia(blob, folder, ext, type) {
+  if (CFG.CLOUDINARY_CLOUD && CFG.CLOUDINARY_PRESET && (folder === 'videos' || folder === 'bg')) return putCloud(blob, ext);
+  if (MEDIA_URL) {
+    const { data } = await sb.auth.getSession(); const tk = data.session && data.session.access_token;
+    if (!tk) throw new Error('no_restaurant');
+    const r = await fetch(MEDIA_URL + '/upload?folder=' + encodeURIComponent(folder) + '&ext=' + encodeURIComponent(ext), { method: 'POST', headers: { Authorization: 'Bearer ' + tk, 'Content-Type': type || blob.type || 'application/octet-stream' }, body: blob });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error === 'too_big' ? t('vidTooBig', j.max_mb) : (j.error || ('upload ' + r.status)));
+    return j.url;
+  }
+  const path = R.id + '/' + folder + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+  await q(sb.storage.from('media').upload(path, blob, { contentType: type || blob.type, upsert: false, cacheControl: '31536000' }));
+  return sb.storage.from('media').getPublicUrl(path).data.publicUrl;
+}
 async function upImg(file, max) {
   const blob = await shrink(file, max), ext = blob.type === 'image/png' ? 'png' : 'jpg';
-  const path = R.id + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
-  await q(sb.storage.from('media').upload(path, blob, { contentType: blob.type, upsert: false, cacheControl: '31536000' }));
-  return sb.storage.from('media').getPublicUrl(path).data.publicUrl;
+  return putMedia(blob, 'img', ext, blob.type);
 }
 
 /* ---------- التنقل ---------- */
@@ -486,9 +510,8 @@ async function slim(html, prog) {
         if (out && out.size < blob.size) { blob = out; ext = 'webp'; }
       } catch (e) {}
     }
-    const path = R.id + '/assets/' + Date.now() + '-' + i + '.' + ext;
-    await q(sb.storage.from('media').upload(path, blob, { contentType: blob.type || x.type, upsert: false, cacheControl: '31536000' }));
-    html = html.split(uri).join(sb.storage.from('media').getPublicUrl(path).data.publicUrl);
+    if (ext === 'mpeg') ext = 'mp3'; if (ext === 'x-wav') ext = 'wav'; if (ext === 'svg') continue;
+    html = html.split(uri).join(await putMedia(blob, 'assets', ext, blob.type || x.type));
   }
   return html;
 }
@@ -511,9 +534,7 @@ $('#fPage').addEventListener('submit', async e => { e.preventDefault();
   try {
     if (sz > 300e3) {
       btn.textContent = t('uploadingPage', Math.ceil(sz / 1e6));
-      const path = R.id + '/pages/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.html';
-      await q(sb.storage.from('media').upload(path, new Blob([html], { type: 'text/html' }), { contentType: 'text/html', upsert: false, cacheControl: '31536000' }));
-      d.file_url = sb.storage.from('media').getPublicUrl(path).data.publicUrl; d.html = '';
+      d.file_url = await putMedia(new Blob([html], { type: 'text/html' }), 'pages', 'html', 'text/html'); d.html = '';
     } else { d.html = html; d.file_url = ''; }
   } catch (err) { done(); return toast(errMsg(err)); }
   done();
@@ -592,9 +613,8 @@ $('#fVid').addEventListener('submit', async e => { e.preventDefault();
   try {
     if (f) {
       btn.textContent = t('uploadingVid', Math.ceil(f.size / 1e6));
-      const ext = /webm/.test(f.type) ? 'webm' : 'mp4', path = R.id + '/videos/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
-      await q(sb.storage.from('media').upload(path, f, { contentType: f.type || 'video/mp4', upsert: false, cacheControl: '31536000' }));
-      vdSrc = sb.storage.from('media').getPublicUrl(path).data.publicUrl; vdSize = f.size;
+      const ext = /webm/.test(f.type) ? 'webm' : 'mp4';
+      vdSrc = await putMedia(f, 'videos', ext, f.type || 'video/mp4'); vdSize = f.size;
     }
     const d = { name: $('#vdName').value.trim() || 'video', html: vidHtml({ src: vdSrc, fit: $('#vdFit').value, sound: $('#vdSound').checked }), file_url: '', size_bytes: vdSize, updated_at: new Date().toISOString() };
     const ok = editVid ? await act(() => upd('pages', editVid, d), t('pageSaved')) : await act(() => ins('pages', { ...d, ord: st.pages.length }), t('videoAdded'));
@@ -647,9 +667,8 @@ $('#bgVid').addEventListener('change', async e => {
   if (f.size > VMAX) { e.target.value = ''; return toast(t('vidTooBig', VMAX / 1e6)); }
   const btn = $('#bgSave'); btn.disabled = true; btn.textContent = t('uploadingVid', Math.ceil(f.size / 1e6));
   try {
-    const ext = /webm/.test(f.type) ? 'webm' : 'mp4', path = R.id + '/bg/' + Date.now() + '.' + ext;
-    await q(sb.storage.from('media').upload(path, f, { contentType: f.type || 'video/mp4', upsert: false, cacheControl: '31536000' }));
-    bgW.video = sb.storage.from('media').getPublicUrl(path).data.publicUrl; bgW.mode = 'video'; bgLive();
+    const ext = /webm/.test(f.type) ? 'webm' : 'mp4';
+    bgW.video = await putMedia(f, 'bg', ext, f.type || 'video/mp4'); bgW.mode = 'video'; bgLive();
   } catch (err) { toast(errMsg(err)); } finally { btn.disabled = false; btn.textContent = t('saveBg'); e.target.value = ''; }
 });
 $('#bgReset').onclick = () => { bgDraft = null; fillBg(); rPv(); };

@@ -715,6 +715,26 @@ update storage.buckets
                                   'text/html']
  where id = 'media';
 
+-- =====================================================================
+-- Creanas TV — الإصدار 8: إشعار فوري للشاشات (Realtime) بدل السؤال كل 4 ثوانٍ
+-- =====================================================================
+create or replace function public.notify_screens() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare s record;
+begin
+  if new.rev is distinct from old.rev then
+    for s in select token from public.screens where restaurant_id = new.id loop
+      begin
+        perform realtime.send(jsonb_build_object('rev', new.rev), 'rev', 'tv-' || s.token::text, false);
+      exception when others then null;   -- لا يوقف الحفظ إن تعذّر الإشعار
+      end;
+    end loop;
+  end if;
+  return null;
+end $$;
+drop trigger if exists notify_screens on public.restaurants;
+create trigger notify_screens after update on public.restaurants for each row execute function public.notify_screens();
+
 -- ---------- أول مدير ----------
 -- بعد أن تنشئ حسابك في التطبيق، ضع بريدك هنا وشغّل السطرين:
 -- insert into public.admins(user_id) select id from auth.users where email = 'YOUR@EMAIL.COM' on conflict do nothing;

@@ -83,15 +83,26 @@ async function poll() {
     if (data == null) return unpaired();
     if (data !== rev) await loadPayload();
   } catch (e) { net(false); }
-  revT = setTimeout(poll, 4000);
+  revT = setTimeout(poll, live ? 60000 : 15000);   // مع الإشعار الفوري يكفي سؤال احتياطي كل دقيقة
 }
-function unpaired() { clearTimeout(revT); token = null; rev = null; tv._on = false; lss('mtv-token', null); lss('mtv-cache', null); startPair(); }
+/* إشعار فوري: الخادم يخبر الشاشة عند أي تغيير */
+let chan = null, live = false;
+function listen() {
+  try {
+    if (chan) { sb.removeChannel(chan); chan = null; live = false; }
+    if (!token) return;
+    chan = sb.channel('tv-' + token)
+      .on('broadcast', { event: 'rev' }, ({ payload }) => { if (payload && payload.rev !== rev) loadPayload().catch(() => {}); })
+      .subscribe(st => { live = st === 'SUBSCRIBED'; if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') { live = false; setTimeout(listen, 30000); } });
+  } catch (e) { live = false; }
+}
+function unpaired() { clearTimeout(revT); if (chan) { try { sb.removeChannel(chan); } catch (e) {} chan = null; live = false; } token = null; rev = null; tv._on = false; lss('mtv-token', null); lss('mtv-cache', null); startPair(); }
 
 async function startShow() {
   clearTimeout(pairT); clearTimeout(pairExp); pair = null;
   try { const c = JSON.parse(lsg('mtv-cache') || 'null'); if (c && c.screen) { tv._on = true; tv.set(c, true); } } catch (e) {}
   try { await loadPayload(); net(true); } catch (e) { net(false); }
-  if (token) poll();
+  if (token) { listen(); poll(); }
 }
 
 /* ---------- الربط ---------- */
