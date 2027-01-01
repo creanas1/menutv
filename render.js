@@ -295,11 +295,15 @@
     return { set(d, reset) { if (reset) { pg = sl = mt = ot = si = stt = 0; frameKey = ''; } D = d; render(); }, render, reloadFrame() { frameKey = ''; render(); }, get kind() { return D && D.screen ? (step().kind || 'split') : ''; }, get portrait() { return portrait(); } };
   }
 
+  const ZOOM = (() => { try { return CSS.supports('zoom', '2'); } catch (e) { return false; } })();
   function fit(stage, tv) {
     const go = () => {
       const W = stage.clientWidth, H = stage.clientHeight, w = tv.offsetWidth || 1920, h = tv.offsetHeight || 1080, r = tv.dataset.rot;
-      if (r) { const k = Math.min(W / h, H / w) || 0; tv.style.transform = r === 'rot90' ? `translate(${(W - h * k) / 2 + h * k}px,${(H - w * k) / 2}px) rotate(90deg) scale(${k})` : `translate(${(W - h * k) / 2}px,${(H - w * k) / 2 + w * k}px) rotate(-90deg) scale(${k})`; return; }
-      const k = Math.min(W / w, H / h) || 0; tv.style.transform = `translate(${(W - w * k) / 2}px,${(H - h * k) / 2}px) scale(${k})`;
+      if (r) { tv.style.zoom = ''; tv.style.left = '0px'; tv.style.top = '0px'; const k = Math.min(W / h, H / w) || 0; tv.style.transform = r === 'rot90' ? `translate(${(W - h * k) / 2 + h * k}px,${(H - w * k) / 2}px) rotate(90deg) scale(${k})` : `translate(${(W - h * k) / 2}px,${(H - w * k) / 2 + w * k}px) rotate(-90deg) scale(${k})`; return; }
+      const k = Math.min(W / w, H / h) || 0;
+      /* zoom بدل transform: الفيديو وصفحات HTML تُرسم في مكانها الصحيح على الهواتف وأجهزة التلفاز */
+      if (ZOOM) { tv.style.transform = ''; tv.style.zoom = k; tv.style.left = ((W - w * k) / 2 / k) + 'px'; tv.style.top = ((H - h * k) / 2 / k) + 'px'; }
+      else tv.style.transform = `translate(${(W - w * k) / 2}px,${(H - h * k) / 2}px) scale(${k})`;
     };
     tv._fit = go; new ResizeObserver(go).observe(stage); go();
   }

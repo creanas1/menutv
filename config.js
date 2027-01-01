@@ -6,10 +6,10 @@ window.MTV_CONFIG = {
   APP_NAME: 'Creanas TV',
   // مفتاح Cloudflare Turnstile العام (site key). اتركه فارغاً لإيقاف التحقق «لست روبوتاً»
   TURNSTILE_SITE_KEY: '',
-  // أقصى حجم للفيديو بالميغا (Cloudinary المجاني يقبل حتى 100)
-  MAX_VIDEO_MB: 60,
+  // أقصى حجم للفيديو بالميغا. الخطة المجانية في Supabase لا تقبل أكثر من 50
+  MAX_VIDEO_MB: 50,
   // الفيديوهات تُرفع إلى Cloudinary (مجاني، بدون بطاقة). فارغ = الرفع إلى Supabase
-  CLOUDINARY_CLOUD: 'c3q0zfhw',
+  CLOUDINARY_CLOUD: '',
   CLOUDINARY_PRESET: 'creanas_tv',
   // رابط خدمة الملفات على Cloudflare (R2). فارغ = الرفع إلى Supabase Storage
   MEDIA_URL: '',
