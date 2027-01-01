@@ -202,27 +202,46 @@
       const m = html.match(/<head[^>]*>/i);
       return m ? html.replace(m[0], m[0] + add) : add + html;
     }
+    /* الفيديو بملء الإطار: يوضع كطبقة حقيقية خلف إطار الشاشة (وليس داخله المصغَّر)
+       لأن متصفح Android يرسم الفيديو داخل إطار مصغَّر في غير مكانه */
+    let fv = null, fvRO = null;
+    function syncFloat() {
+      if (!fv) return;
+      const h = root.parentElement; if (!h) return;
+      const a = h.getBoundingClientRect(), b = root.getBoundingClientRect();
+      fv.style.left = (b.left - a.left) + 'px'; fv.style.top = (b.top - a.top) + 'px';
+      fv.style.width = b.width + 'px'; fv.style.height = b.height + 'px';
+    }
+    function dropFloat() {
+      if (fv) { try { fv.pause(); fv.removeAttribute('src'); fv.load(); } catch (e) {} fv.remove(); fv = null; }
+      if (fvRO) { fvRO.disconnect(); fvRO = null; }
+      window.removeEventListener('resize', syncFloat);
+      delete root.dataset.vid;
+    }
     function render() {
-      if (!D || !D.screen || !D.restaurant) { root.className = 'tv th-night'; root.innerHTML = '<div class="tvmsg">—</div>'; frameKey = ''; tbKey = ''; bgKey = ''; clearInterval(bgTimer); return; }
+      if (!D || !D.screen || !D.restaurant) { dropFloat(); root.className = 'tv th-night'; root.innerHTML = '<div class="tvmsg">—</div>'; frameKey = ''; tbKey = ''; bgKey = ''; clearInterval(bgTimer); return; }
       setShape();
       const r = D.restaurant, s = D.screen, P = portrait(), body = parts();
       if (r.status && r.status !== 'active') {
+        dropFloat();
         frameKey = ''; tbKey = ''; const tb = root.querySelector(':scope>.tbar'); if (tb) tb.remove(); background('off');
         body.innerHTML = `<div class="closed">${logo(r, 'plg')}<h1>${esc(r.name || '')}</h1><p>${L(r.status === 'suspended' ? 'paused' : r.status === 'expired' ? 'expired' : 'pending')}</p></div>`;
         return overlay();
       }
       if (F('hours') && (s.open_from && s.open_to) && !inTime(s.open_from, s.open_to)) {
-        frameKey = ''; ticker('closed'); background('closed');
+        dropFloat(); frameKey = ''; ticker('closed'); background('closed');
         body.innerHTML = `<div class="closed">${logo(r, 'plg')}<h1>${esc(r.name || '')}</h1><p>${L('closed')} ${esc(s.open_from)}</p></div>`;
         return overlay();
       }
       const st = step(), kind = st.kind || 'split';
+      if (kind !== 'html') dropFloat();
       ticker(kind); background(kind);
       if (kind === 'html') {
         const pgx = (D.pages || []).find(p => p.id === st.page_id);
         const key = pgx ? pgx.id + ':' + (pgx.updated_at || '') + ':' + (pgx.file_url || pgx.html.length) + ':' + si : 'none';
-        if (key === frameKey && body.querySelector('iframe, video.vidpage, .tvmsg.loading')) return overlay();
+        if (key === frameKey && (fv || body.querySelector('iframe, video.vidpage, .tvmsg.loading'))) return overlay();
         frameKey = key;
+        dropFloat();
         if (!pgx) { body.innerHTML = `<div class="tvmsg">${L('chooseHtml')}</div>`; return overlay(); }
         const vm = vidOf(pgx.html);
         if (vm && isMedia(vm.src)) {
@@ -232,7 +251,16 @@
           v.style.objectFit = vm.fit === 'contain' ? 'contain' : 'cover';
           v.muted = !vm.sound || !!opt.noSound;
           v.addEventListener('ended', () => { v.currentTime = 0; v.play().catch(() => {}); });
-          body.append(v); overlay();
+          const host = root.parentElement;
+          if (host && !root.dataset.rot) {
+            if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+            v.classList.add('vidfloat');
+            host.insertBefore(v, root); fv = v; root.dataset.vid = '1';
+            syncFloat(); requestAnimationFrame(syncFloat); setTimeout(syncFloat, 300);
+            fvRO = new ResizeObserver(syncFloat); fvRO.observe(host); fvRO.observe(root);
+            window.addEventListener('resize', syncFloat);
+          } else body.append(v);
+          overlay();
           const load = () => mediaUrl(vm.src).then(u => {
             if (frameKey !== key || !v.isConnected) return;
             v.src = u;
