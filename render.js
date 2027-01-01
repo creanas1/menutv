@@ -22,6 +22,9 @@
   /* تخزين الوسائط على جهاز التلفاز: الفيديو يُحمَّل مرة واحدة ثم يُشغَّل من الذاكرة المحلية بلا استهلاك للإنترنت */
   const MC = 'ctv-media-v1', BLOBS = {}, PENDING = {};
   const isMedia = u => /^https:\/\//.test(u || '');
+  const CLD_T = 'c_limit,w_1920,h_1920/f_mp4,vc_h264,q_auto';
+  /* فيديو Cloudinary: نطلب نسخة H.264 MP4 التي تعمل في كل أجهزة التلفاز (تُحضَّر عند الرفع) */
+  const cld = u => { const m = /^(https:\/\/res\.cloudinary\.com\/[^/]+\/video\/upload\/)(v\d+\/.+?)(\.\w+)?$/.exec(u || ''); return m ? m[1] + CLD_T + '/' + m[2] + '.mp4' : u; };
   async function cacheGet(url) {
     if (!('caches' in window)) { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r; }
     const c = await caches.open(MC);
@@ -37,6 +40,7 @@
   }
   function mediaUrl(url) {
     if (!isMedia(url)) return Promise.resolve(url);
+    url = cld(url);
     if (BLOBS[url]) return Promise.resolve(BLOBS[url]);
     if (!PENDING[url]) PENDING[url] = cacheGet(url).then(r => r.blob()).then(b => (BLOBS[url] = URL.createObjectURL(b))).catch(() => url).finally(() => { delete PENDING[url]; });
     return PENDING[url];
@@ -180,10 +184,23 @@
     const AUTOPLAY = '<script>(function(){function go(){document.querySelectorAll("audio,video").forEach(function(m){try{m.muted=false;var p=m.play();if(p&&p.catch)p.catch(function(){})}catch(e){}})}'
       + 'var A=window.AudioContext||window.webkitAudioContext;if(A){var O=A;var W=function(o){var c=new O(o);try{c.resume()}catch(e){}setTimeout(function(){try{c.resume()}catch(e){}},400);return c};W.prototype=O.prototype;window.AudioContext=W;window.webkitAudioContext=W}'
       + 'document.addEventListener("DOMContentLoaded",go);window.addEventListener("load",function(){go();setTimeout(function(){go();try{["pointerdown","mousedown","touchstart","click","keydown"].forEach(function(t){document.body.dispatchEvent(new Event(t,{bubbles:true}))})}catch(e){}},600)})})();<\/script>';
+    /* يملأ الشاشة ويتوسّط: يقيس محتوى الصفحة ويكبّره أو يصغّره حتى يناسب الشاشة.
+       صفحة مصمَّمة أصلاً بملء الشاشة لا تتغيّر. لإيقافه: ضع data-ctv-nofit في وسم html أو body */
+    const FIT = '<style>html,body{margin:0}html{overflow:hidden}</style><script>(function(){'
+      + 'function fit(){var d=document.documentElement,b=document.body;if(!b||d.hasAttribute("data-ctv-nofit")||b.hasAttribute("data-ctv-nofit"))return;'
+      + 'b.style.transform="";b.style.transformOrigin="";b.style.width="";'
+      + 'var vw=innerWidth,vh=innerHeight,x0=1e9,y0=1e9,x1=-1e9,y1=-1e9,n=0;'
+      + 'for(var i=0;i<b.children.length;i++){var e=b.children[i];if(/^(SCRIPT|STYLE|LINK|META|NOSCRIPT|TEMPLATE)$/.test(e.tagName))continue;var cs=getComputedStyle(e);if(cs.display=="none"||cs.visibility=="hidden")continue;var r=e.getBoundingClientRect();if(r.width<2||r.height<2)continue;n++;x0=Math.min(x0,r.left);y0=Math.min(y0,r.top);x1=Math.max(x1,r.right);y1=Math.max(y1,r.bottom)}'
+      + 'if(!n)return;var W=x1-x0,H=y1-y0;'
+      + 'if(W<=0||H<=0)return;if(Math.abs(W-vw)<4&&Math.abs(H-vh)<4&&x0<2&&y0<2)return;'
+      + 'var k=Math.min(vw/W,vh/H);if(k>3)k=3;var tx=(vw-W*k)/2-x0*k,ty=(vh-H*k)/2-y0*k;'
+      + 'b.style.transformOrigin="0 0";b.style.width=vw+"px";b.style.transform="translate("+tx+"px,"+ty+"px) scale("+k+")"}'
+      + 'var t;function later(){clearTimeout(t);t=setTimeout(fit,120)}'
+      + 'document.addEventListener("DOMContentLoaded",later);addEventListener("load",function(){later();setTimeout(fit,800);setTimeout(fit,2500)});addEventListener("resize",later)})();<\/script>';
     function inject(html) {
-      if (opt.noSound) return html;
+      const add = FIT + (opt.noSound ? '' : AUTOPLAY);
       const m = html.match(/<head[^>]*>/i);
-      return m ? html.replace(m[0], m[0] + AUTOPLAY) : AUTOPLAY + html;
+      return m ? html.replace(m[0], m[0] + add) : add + html;
     }
     function render() {
       if (!D || !D.screen || !D.restaurant) { root.className = 'tv th-night'; root.innerHTML = '<div class="tvmsg">—</div>'; frameKey = ''; tbKey = ''; bgKey = ''; clearInterval(bgTimer); return; }
@@ -216,11 +233,14 @@
           v.muted = !vm.sound || !!opt.noSound;
           v.addEventListener('ended', () => { v.currentTime = 0; v.play().catch(() => {}); });
           body.append(v); overlay();
-          mediaUrl(vm.src).then(u => {
+          const load = () => mediaUrl(vm.src).then(u => {
             if (frameKey !== key || !v.isConnected) return;
             v.src = u;
             const pp = v.play(); if (pp && pp.catch) pp.catch(() => { v.muted = true; v.play().catch(() => {}); });
           });
+          let tries = 0;
+          v.addEventListener('error', () => { if (tries++ < 20) setTimeout(() => { if (frameKey === key && v.isConnected) load(); }, Math.min(60000, 10000 * tries)); });
+          load();
           return overlay();
         }
         const show = html => {
@@ -284,5 +304,5 @@
     tv._fit = go; new ResizeObserver(go).observe(stage); go();
   }
 
-  window.MTV = { TT, mediaUrl, cachedText, vidOf, createTV, fit, esc, money, inTime, inDate, inDays, fd, clock, imgOk, qrSvg, offerLive, KINDS, DAYS, ORIENT };
+  window.MTV = { TT, cld, mediaUrl, cachedText, vidOf, createTV, fit, esc, money, inTime, inDate, inDays, fd, clock, imgOk, qrSvg, offerLive, KINDS, DAYS, ORIENT };
 })();
